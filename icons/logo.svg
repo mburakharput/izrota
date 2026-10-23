@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="İzrota">
+ <rect width="128" height="128" rx="30" fill="#102d32"/>
+ <g transform="rotate(-38 64 64)" fill="none" stroke-width="8" stroke-linecap="round">
+  <rect x="23" y="40" width="54" height="34" rx="17" stroke="#68dfbc"/>
+  <rect x="51" y="54" width="54" height="34" rx="17" stroke="#f2faf7"/>
+ </g>
+ <path d="m57 51 22 13-22 13z" fill="#68dfbc" stroke="#102d32" stroke-width="6" stroke-linejoin="round" paint-order="stroke"/>
+</svg>

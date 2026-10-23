@@ -1,0 +1,220 @@
+(() => {
+  if (location.hostname === 'psa.wf' && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
+  if (globalThis.__psaAssistantV1) return;
+  globalThis.__psaAssistantV1 = true;
+  let enabled = false, ready = false, panel, statusText, toggle, hidden = false;
+  let state = 'Sayfa inceleniyor…', navigating = false, completed = false;
+  let lastAction = 0, actionCount = 0, started = Date.now(), pendingDestination = null;
+  const clicked = new WeakMap();
+  const finalHost = 'get-to.link';
+  const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com'];
+  const downloadHosts = ['send.now', 'hexload.com', 'usersdrive.com', 'fileserve.com', 'katfile.co', 'katfile.com', 'clickupload.click', 'ddownload.com', 'fast-down.com', 'mdiaload.com', 'mega.nz', 'vikingfile.com', 'gofile.io', 'megaup.net', 'nitroflare.com'];
+  const belongs = (host, base) => host === base || host.endsWith('.' + base);
+  const isShort = () => shortHosts.some(host => belongs(location.hostname, host));
+  function normalize(value) {
+    return value.toLowerCase().replace(/(?:arrow_forward|arrow_right_alt|→|➜|»|›)/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function visible(element) {
+    if (!element || !element.getClientRects().length) return false;
+    const style = getComputedStyle(element);
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0;
+  }
+  function usable(element) {
+    return visible(element) && !element.disabled && element.getAttribute('aria-disabled') !== 'true' &&
+      !element.matches('.disabled, [disabled]') && !element.closest('[inert]');
+  }
+  function safeUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    try {
+      const url = new URL(value, location.href);
+      if (url.protocol !== 'https:' || url.username || url.password || /[\u0000-\u001f]/.test(value)) return null;
+      const current = new URL(location.href);
+      url.hash = ''; current.hash = '';
+      return url.href !== current.href ? url.href : null;
+    } catch { return null; }
+  }
+  function decode(value) {
+    if (!value || value.length > 16000) return null;
+    try { return atob(value.replace(/-/g, '+').replace(/_/g, '/')); } catch { return null; }
+  }
+  function unwrapGo2(value) {
+    let target = safeUrl(value);
+    for (let depth = 0; target && depth < 8; depth++) {
+      const url = new URL(target);
+      if (url.hostname !== 'go2.pics' || url.pathname !== '/go2') return target;
+      target = safeUrl(decode(url.searchParams.get('id')));
+    }
+    return null;
+  }
+  function show(message) {
+    state = message;
+    if (!document.body || hidden) return;
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'psa-link-assistant';
+      panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
+      const root = panel.attachShadow({mode: 'open'});
+      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="hide" type="button">Gizle</button></div></section>`;
+
+      statusText = root.querySelector('p');
+      toggle = root.querySelector('#toggle');
+      toggle.addEventListener('click', () => chrome.storage.local.set({enabled: !enabled}));
+      root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
+      document.body.append(panel);
+    }
+    statusText.textContent = message;
+    toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
+  }
+  function go(value, reason) {
+    const target = unwrapGo2(value);
+    if (!enabled || navigating || completed || !target) return false;
+    navigating = true;
+    show(reason || 'Hedef adres bulundu, açılıyor…');
+    location.assign(target);
+    return true;
+  }
+  function finalLinks() {
+    if (location.hostname !== finalHost) return false;
+    const hosts = new Set();
+    for (const link of document.querySelectorAll('a[href]')) {
+      try {
+        const host = new URL(link.href).hostname;
+        for (const base of downloadHosts) {
+          if (belongs(host, base) || normalize(link.textContent) === base) hosts.add(base);
+        }
+      } catch {}
+    }
+    return hosts.size >= 2;
+  }
+  function challengePending() {
+    const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"], [name="g-recaptcha-response"], [name="h-captcha-response"]')];
+    if (tokens.some(element => element.value?.trim())) return false;
+    if (tokens.length || document.querySelector('#challenge-running, #challenge-stage, form#challenge-form')) return true;
+    const text = document.body?.innerText || '';
+    return /(?:just a moment|bir dakika lütfen)/i.test(document.title) ||
+      /(?:güvenlik doğrulaması yapılıyor|verify you are human|verifying you are human)/i.test(text) ||
+      [...document.querySelectorAll('iframe[src]')].some(element => visible(element) && /challenges\.cloudflare\.com|recaptcha|hcaptcha/.test(element.src));
+  }
+  function directDestination() {
+    const host = location.hostname;
+    if (host === 'go2.pics' && location.pathname === '/go2') {
+      return safeUrl(decode(new URL(location.href).searchParams.get('id')));
+    }
+    if (belongs(host, 'ravellawfirm.com')) {
+      for (const island of document.querySelectorAll('astro-island[props]')) {
+        try {
+          const entry = JSON.parse(island.getAttribute('props')).finalDestination;
+          const value = Array.isArray(entry) ? entry[1] : entry;
+          if (safeUrl(value)) return value;
+        } catch {}
+      }
+    }
+    // Only named destination fields are used. Arbitrary base64 strings may be advertisements.
+    for (const element of document.querySelectorAll('[data-final-destination], [data-final-url], input[name="finalDestination"]')) {
+      const value = element.dataset.finalDestination || element.dataset.finalUrl || element.value;
+      if (safeUrl(value)) return value;
+    }
+    if (isShort()) {
+      const links = [...document.querySelectorAll('a[href]')].filter(element => {
+        try { return new URL(element.href).hostname === finalHost; } catch { return false; }
+      });
+      const targets = [...new Set(links.map(link => link.href))];
+      if (targets.length === 1) return targets[0];
+    }
+    return null;
+  }
+  function click(element) {
+    const signature = normalize(element.textContent || element.value || '') + '|' + (element.getAttribute('href') || '');
+    const previous = clicked.get(element);
+    if (previous?.signature === signature) {
+      show('Düğmeye basıldı; sayfanın yanıtı bekleniyor. Gerekirse elle devam edebilirsin.');
+      return;
+    }
+    if (actionCount >= 30 || Date.now() - started > 20 * 60 * 1000) {
+      show('Otomatik adımlar durduruldu. Sürdürmek için sayfayı yenile.');
+      return;
+    }
+    actionCount++;
+    lastAction = Date.now();
+    clicked.set(element, {signature});
+    show(`Devam ediliyor… (${actionCount}. adım)`);
+    // Same-tab navigation avoids ordinary target=_blank links. No popup permissions are requested.
+    if (element.tagName === 'A' && element.target === '_blank') element.target = '_self';
+    element.click();
+  }
+  function tick() {
+    if (!ready || !document.body) return;
+    if (!enabled) { show('Duraklatıldı.'); return; }
+    if (navigating || completed) return;
+    if (finalLinks()) {
+      completed = true;
+      show('İndirme bağlantıları hazır. İstediğin sunucuyu seçebilirsin.');
+      chrome.runtime.sendMessage({type: 'FINISHED'}).catch(() => {});
+      return;
+    }
+    if (pendingDestination && go(pendingDestination)) return;
+    const target = directDestination();
+    if (target && go(target)) return;
+    if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
+    if (Date.now() - lastAction < 1800) return;
+    if (location.hostname === 'psa.wf' && location.pathname.startsWith('/goto/')) {
+      const form = document.forms.namedItem('redirect');
+      if (form && !clicked.has(form)) {
+        clicked.set(form, {signature: 'submitted'});
+        lastAction = Date.now();
+        show('Yönlendirme açılıyor…');
+        HTMLFormElement.prototype.submit.call(form);
+        return;
+      }
+    }
+    const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"], [name="g-recaptcha-response"], [name="h-captcha-response"]')];
+    const verified = tokens.some(element => element.value?.trim());
+    // Some sites reuse one button for several countdowns. A newly disabled button
+    // belongs to a new stage and can be clicked again after it becomes available.
+    for (const element of document.querySelectorAll('button, a, input[type="submit"], input[type="button"], [role="button"]')) {
+      if (clicked.has(element) && !usable(element)) clicked.delete(element);
+    }
+    const allowed = /^(?:continue|click (?:here|below) to continue|continue to (?:link|destination)|get (?:your )?link|go to link|proceed|next|next step|devam(?: et)?|bağlantıya git)$/;
+    const candidates = [...document.querySelectorAll('a, button, input[type="submit"], input[type="button"], [role="button"]')]
+      .filter(element => {
+        if (!usable(element)) return false;
+        const label = normalize(element.textContent || element.value || '');
+        if (allowed.test(label)) return true;
+        return verified && /^(?:i am not a robot|i'm not a robot|verify|verify to continue)$/.test(label);
+      });
+    if (candidates.length === 1) { click(candidates[0]); return; }
+    if (candidates.length > 1) { show('Birden fazla devam düğmesi var; bu adımı elle seç.'); return; }
+    const text = document.body.innerText;
+    if (/preparing (?:your )?link|please wait|seconds|saniye|hazırlanıyor/i.test(text)) {
+      show('Sayaç / bağlantı hazırlanması bekleniyor; düğme açılınca devam edeceğim.');
+    } else {
+      show('Hedef bağlantı veya desteklenen devam düğmesi bekleniyor. Gerekirse bu adımı elle geç.');
+    }
+  }
+  window.addEventListener('message', event => {
+    if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'PSA_LINK_RESPONSE_V1') return;
+    if (safeUrl(event.data.url)) { pendingDestination = event.data.url; tick(); }
+  });
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (message.type === 'STATUS') reply({state, enabled, completed});
+  });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local' || !changes.enabled) return;
+    enabled = changes.enabled.newValue !== false;
+    if (enabled) { started = Date.now(); actionCount = 0; }
+    tick();
+  });
+  (async () => {
+    const settings = await chrome.storage.local.get({enabled: true});
+    enabled = settings.enabled;
+    if (enabled && location.hostname !== finalHost && !(location.hostname === 'psa.wf')) {
+      try {
+        const result = await chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer});
+        if (result?.destination) pendingDestination = result.destination;
+      } catch {}
+    }
+    ready = true;
+    tick();
+    setInterval(tick, 750);
+  })();
+})();
