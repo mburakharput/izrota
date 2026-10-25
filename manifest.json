@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "İzrota — Bağlantı Asistanı",
-  "version": "2.3.0",
+  "version": "2.3.1",
   "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
-  "description": "PSA film ve dizi sayfalarında sürüm adına göre alternatif dosyaları, sezon parçalarını ve torrent seçeneklerini ReleaseBB / Knaben kaynaklarında arar.",
+  "description": "PSA film ve dizi sayfalarında alternatif dosya bağlantılarını, sezon parçalarını ve torrent seçeneklerini arayan yardımcı.",
   "permissions": ["storage", "activeTab", "scripting"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": ["https://search.rlsbb.to/*", "https://post.rlsbb.to/*", "https://rlsbb.to/*", "https://api.knaben.org/*"],
