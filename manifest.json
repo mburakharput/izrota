@@ -1,26 +1,108 @@
 {
   "manifest_version": 3,
   "name": "İzrota — Bağlantı Asistanı",
-  "version": "2.3.1",
-  "icons": {"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png","128":"icons/icon128.png"},
+  "version": "2.3.2",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "description": "PSA film ve dizi sayfalarında alternatif dosya bağlantılarını, sezon parçalarını ve torrent seçeneklerini arayan yardımcı.",
-  "permissions": ["storage", "activeTab", "scripting"],
-  "optional_host_permissions": ["https://*/*"],
-  "host_permissions": ["https://search.rlsbb.to/*", "https://post.rlsbb.to/*", "https://rlsbb.to/*", "https://api.knaben.org/*"],
-  "background": {"service_worker": "background.js"},
-  "action": {"default_popup": "popup.html", "default_title": "İzrota", "default_icon":{"16":"icons/icon16.png","32":"icons/icon32.png","48":"icons/icon48.png"}},
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
+  "host_permissions": [
+    "https://search.rlsbb.to/*",
+    "https://post.rlsbb.to/*",
+    "https://rlsbb.to/*",
+    "https://api.knaben.org/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "İzrota",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
   "content_scripts": [
     {
-      "matches": ["https://psa.wf/tv-show/*", "https://psa.wf/movie/*", "https://psa.wf/movies/*"],
-      "js": ["ui.js", "finder-core.js", "finder.js"], "run_at": "document_idle"
+      "matches": [
+        "https://psa.wf/*"
+      ],
+      "js": [
+        "catalog-links.js"
+      ],
+      "run_at": "document_idle"
     },
     {
-      "matches": ["https://*.exeygo.com/*", "https://*.exe.io/*", "https://*.exe-links.com/*", "https://go2.pics/go2*", "https://*.ravellawfirm.com/*", "https://*.uiil.ink/*", "https://*.tpi.li/*", "https://*.oii.la/*", "https://get-to.link/*", "https://psa.wf/goto/*", "https://*.mrproblogger.com/*", "https://*.fc.lc/*", "https://*.fc-lc.xyz/*", "https://*.jobzhub.store/*"],
-      "js": ["page-bridge.js"], "run_at": "document_start", "world": "MAIN"
+      "matches": [
+        "https://psa.wf/tv-show/*",
+        "https://psa.wf/movie/*",
+        "https://psa.wf/movies/*"
+      ],
+      "js": [
+        "ui.js",
+        "finder-core.js",
+        "finder.js"
+      ],
+      "run_at": "document_idle"
     },
     {
-      "matches": ["https://*.exeygo.com/*", "https://*.exe.io/*", "https://*.exe-links.com/*", "https://go2.pics/go2*", "https://*.ravellawfirm.com/*", "https://*.uiil.ink/*", "https://*.tpi.li/*", "https://*.oii.la/*", "https://get-to.link/*", "https://psa.wf/goto/*", "https://*.mrproblogger.com/*", "https://*.fc.lc/*", "https://*.fc-lc.xyz/*", "https://*.jobzhub.store/*"],
-      "js": ["ui.js", "assistant.js"], "run_at": "document_start"
+      "matches": [
+        "https://*.exeygo.com/*",
+        "https://*.exe.io/*",
+        "https://*.exe-links.com/*",
+        "https://go2.pics/go2*",
+        "https://*.ravellawfirm.com/*",
+        "https://*.uiil.ink/*",
+        "https://*.tpi.li/*",
+        "https://*.oii.la/*",
+        "https://get-to.link/*",
+        "https://psa.wf/goto/*",
+        "https://*.mrproblogger.com/*",
+        "https://*.fc.lc/*",
+        "https://*.fc-lc.xyz/*",
+        "https://*.jobzhub.store/*"
+      ],
+      "js": [
+        "page-bridge.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.exeygo.com/*",
+        "https://*.exe.io/*",
+        "https://*.exe-links.com/*",
+        "https://go2.pics/go2*",
+        "https://*.ravellawfirm.com/*",
+        "https://*.uiil.ink/*",
+        "https://*.tpi.li/*",
+        "https://*.oii.la/*",
+        "https://get-to.link/*",
+        "https://psa.wf/goto/*",
+        "https://*.mrproblogger.com/*",
+        "https://*.fc.lc/*",
+        "https://*.fc-lc.xyz/*",
+        "https://*.jobzhub.store/*"
+      ],
+      "js": [
+        "ui.js",
+        "assistant.js"
+      ],
+      "run_at": "document_start"
     }
   ]
 }
