@@ -8,6 +8,7 @@
   let active = 0;
   const style = document.createElement('style');
   style.textContent = '.izrota-catalog-links{display:inline-flex;gap:5px;vertical-align:middle;margin-inline-start:8px;flex-wrap:wrap}.izrota-catalog-links a{font:600 11px/1.5 system-ui,sans-serif!important;text-decoration:none!important;background:#202b40;color:white!important;border:1px solid #52637d;border-radius:5px;padding:1px 6px;white-space:nowrap}.izrota-catalog-links a:hover{background:#354d70!important;color:#fff!important}';
+  style.textContent += '.izrota-catalog-links button{font:600 11px system-ui,sans-serif;background:#202b40;color:#fff;border:1px solid #52637d;border-radius:5px;padding:2px 6px;cursor:pointer}.izrota-catalog-links{position:relative}.izrota-choices{position:absolute;z-index:2147483640;top:100%;left:0;width:260px;max-height:340px;overflow:auto;padding:9px;border-radius:9px;background:#172237;color:white;box-shadow:0 6px 24px #0008;text-align:left}.izrota-choices-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.izrota-choices .izrota-choice{display:flex;align-items:center;gap:8px;width:100%;padding:5px;background:transparent;border:0;text-align:left;color:white}.izrota-choice:hover{background:#365072}.izrota-choice img{width:36px;height:52px;object-fit:cover}';
   (document.head || document.documentElement).appendChild(style);
 
   function limit(job) {
@@ -148,6 +149,71 @@
     return tmdbCache.get(key);
   }
 
+  async function chooseCandidate(wrap, title, type, service) {
+    let panel = wrap.querySelector('.izrota-choices');
+    if (panel) { panel.remove(); return; }
+    panel = document.createElement('div');
+    panel.className = 'izrota-choices';
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
+    panel.textContent = 'Olası diziler aranıyor…';
+    wrap.append(panel);
+    const close = () => panel.remove();
+    const header = document.createElement('div');
+    header.className = 'izrota-choices-header';
+    const label = document.createElement('strong');
+    label.textContent = 'Doğru yapımı seç';
+    const dismiss = document.createElement('button');
+    dismiss.textContent = '×';
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label','Kapat');
+    dismiss.onclick = close;
+    header.append(label,dismiss);
+    try {
+      const {name,year} = catalogName(title);
+      if (type !== 'tv') { panel.textContent='Film adayları bu kaynakta bulunamıyor.'; return; }
+      const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
+      if (!response.ok) throw Error('Adaylar yüklenemedi.');
+      const data = await response.json();
+      const norm = str => (str || '').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+      const matches = data.map(item=>item.show).filter(show=>norm(show.name)===norm(name)
+        && (!year || Number((show.premiered || '').slice(0,4))===year)
+        && /^tt\d+$/.test(show.externals?.imdb || '')).slice(0,8);
+      panel.replaceChildren(header);
+      if (!matches.length) { const p=document.createElement('p'); p.textContent='Doğrulanabilir aday bulunamadı.';panel.append(p);return; }
+      for(const show of matches) {
+        const option=document.createElement('button');
+        option.type='button';
+        option.className='izrota-choice';
+        const poster=document.createElement('img');
+        if(show.image?.medium) {poster.src=show.image.medium;poster.alt='';poster.loading='lazy';}
+        const details=document.createElement('span');
+        details.textContent=show.name+' ('+(show.premiered?.slice(0,4)||'Yıl bilinmiyor')+')';
+        option.append(poster,details);
+        option.onclick=async()=>{
+          const imdb=show.externals.imdb;
+          if(service==='IMDb') {
+            window.open('https://www.imdb.com/title/'+imdb+'/', '_blank','noopener');
+            close();
+            return;
+          }
+          details.textContent='TMDb bağlantısı doğrulanıyor…';
+          const found=await tmdbFromImdb(imdb,'tv').catch(()=>null);
+          if(found) {window.open('https://www.themoviedb.org/tv/'+found.id,'_blank','noopener');close();}
+          else details.textContent='Bu adayın TMDb kimliği bulunamadı.';
+        };
+        panel.append(option);
+      }
+    }catch(e){panel.replaceChildren(header);const p=document.createElement('p');p.textContent='Adaylar yüklenemedi.';panel.append(p);}
+  }
+  function addPicker(wrap,name,title,type) {
+    const button=document.createElement('button');
+    button.type='button';button.textContent=name+' ?';
+    button.title=title+' — olası yapımları göster';
+    button.onclick=()=>chooseCandidate(wrap,title,type,name);
+    wrap.append(button);
+  }
+
   function addButton(wrap, name, url, title) {
     const a = document.createElement('a');
     a.href = url;
@@ -185,7 +251,11 @@
         const tmdb = data?.tmdb?.type === type ? data.tmdb :
           fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type) : null);
         if (wrap.isConnected && tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id,title + ' — TMDb sayfası');
-      }).catch(() => {});
+        if (wrap.isConnected && !imdb) addPicker(wrap,'IMDb',title,type);
+        if (wrap.isConnected && !tmdb) addPicker(wrap,'TMDb',title,type);
+      }).catch(() => {
+        if (wrap.isConnected) { addPicker(wrap,'IMDb',title,type); addPicker(wrap,'TMDb',title,type); }
+      });
     });
   }
   let queued = false;
