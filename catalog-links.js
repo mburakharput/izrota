@@ -9,6 +9,7 @@
   const style = document.createElement('style');
   style.textContent = '.izrota-catalog-links{display:inline-flex;gap:5px;vertical-align:middle;margin-inline-start:8px;flex-wrap:wrap}.izrota-catalog-links a{font:600 11px/1.5 system-ui,sans-serif!important;text-decoration:none!important;background:#202b40;color:white!important;border:1px solid #52637d;border-radius:5px;padding:1px 6px;white-space:nowrap}.izrota-catalog-links a:hover{background:#354d70!important;color:#fff!important}';
   style.textContent += '.izrota-catalog-links button{font:600 11px system-ui,sans-serif;background:#202b40;color:#fff;border:1px solid #52637d;border-radius:5px;padding:2px 6px;cursor:pointer}.izrota-catalog-links{position:relative}.izrota-choices{position:absolute;z-index:2147483640;top:100%;left:0;width:260px;max-height:340px;overflow:auto;padding:9px;border-radius:9px;background:#172237;color:white;box-shadow:0 6px 24px #0008;text-align:left}.izrota-choices-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.izrota-choices .izrota-choice{display:flex;align-items:center;gap:8px;width:100%;padding:5px;background:transparent;border:0;text-align:left;color:white}.izrota-choice:hover{background:#365072}.izrota-choice img{width:36px;height:52px;object-fit:cover}';
+  style.textContent += '.izrota-catalog-links a[data-izrota-service="imdb"],.izrota-catalog-links button[data-izrota-service="imdb"]{background:#f5c518!important;border-color:#d7a900!important;color:#111!important;font-weight:800!important}.izrota-catalog-links a[data-izrota-service="imdb"]:hover,.izrota-catalog-links button[data-izrota-service="imdb"]:hover{background:#e2b20d!important;color:#111!important}';
   (document.head || document.documentElement).appendChild(style);
 
   function limit(job) {
@@ -156,7 +157,7 @@
     panel.className = 'izrota-choices';
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
-    panel.textContent = 'Olası diziler aranıyor…';
+    panel.textContent = 'Olası yapımlar aranıyor…';
     wrap.append(panel);
     const close = () => panel.remove();
     const header = document.createElement('div');
@@ -214,10 +215,21 @@
             close();
             return;
           }
+          if (show.tmdbId) {
+            window.open('https://www.themoviedb.org/'+type+'/'+show.tmdbId,'_blank','noopener');
+            close();
+            return;
+          }
+          const tab=window.open('about:blank','_blank');
           details.textContent='TMDb bağlantısı doğrulanıyor…';
-          const found=show.tmdbId ? {id:show.tmdbId} : await tmdbFromImdb(imdb,'tv').catch(()=>null);
-          if(found) {window.open('https://www.themoviedb.org/'+type+'/'+found.id,'_blank','noopener');close();}
-          else details.textContent='Bu adayın TMDb kimliği bulunamadı.';
+          const found=await tmdbFromImdb(imdb,'tv').catch(()=>null);
+          if(found) {
+            if(tab) tab.location.replace('https://www.themoviedb.org/tv/'+found.id);
+            close();
+          } else {
+            if(tab) tab.close();
+            details.textContent='Bu adayın TMDb kimliği bulunamadı.';
+          }
         };
         panel.append(option);
       }
@@ -226,6 +238,7 @@
   function addPicker(wrap,name,title,type) {
     const button=document.createElement('button');
     button.type='button';button.textContent=name+' ?';
+    button.dataset.izrotaService=name.toLowerCase();
     button.title=title+' — olası yapımları göster';
     button.onclick=()=>chooseCandidate(wrap,title,type,name);
     wrap.append(button);
@@ -235,6 +248,7 @@
     const a = document.createElement('a');
     a.href = url;
     a.textContent = name;
+    a.dataset.izrotaService=name.toLowerCase();
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.title = title;
