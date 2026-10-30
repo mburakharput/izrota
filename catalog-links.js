@@ -3,11 +3,13 @@
   if (location.hostname !== 'psa.wf' || globalThis.__izrotaCatalogLinks) return;
   globalThis.__izrotaCatalogLinks = true;
   const allowed = /^\/(?:movie|movies|tv-show)\/[^/]+\/?$/i;
-  const detailCache = new Map(), tmdbCache = new Map();
+  const tmdbCache = new Map();
   const queue = [];
   let active = 0;
   const style = document.createElement('style');
   style.textContent = '.izrota-catalog-links{display:inline-flex;gap:5px;vertical-align:middle;margin-inline-start:8px;flex-wrap:wrap}.izrota-catalog-links a{font:600 11px/1.5 system-ui,sans-serif!important;text-decoration:none!important;background:#202b40;color:white!important;border:1px solid #52637d;border-radius:5px;padding:1px 6px;white-space:nowrap}.izrota-catalog-links a:hover{background:#354d70!important;color:#fff!important}';
+  style.textContent += '.izrota-catalog-links button{font:600 11px system-ui,sans-serif;background:#202b40;color:#fff;border:1px solid #52637d;border-radius:5px;padding:2px 6px;cursor:pointer}.izrota-catalog-links{position:relative}.izrota-choices{position:absolute;z-index:2147483640;top:100%;left:0;width:260px;max-height:340px;overflow:auto;padding:9px;border-radius:9px;background:#172237;color:white;box-shadow:0 6px 24px #0008;text-align:left}.izrota-choices-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.izrota-choices .izrota-choice{display:flex;align-items:center;gap:8px;width:100%;padding:5px;background:transparent;border:0;text-align:left;color:white}.izrota-choice:hover{background:#365072}.izrota-choice img{width:36px;height:52px;object-fit:cover}';
+  style.textContent += '.izrota-catalog-links a[data-izrota-service="imdb"],.izrota-catalog-links button[data-izrota-service="imdb"]{background:#f5c518!important;border-color:#d7a900!important;color:#111!important;font-weight:800!important}.izrota-catalog-links a[data-izrota-service="imdb"]:hover,.izrota-catalog-links button[data-izrota-service="imdb"]:hover{background:#e2b20d!important;color:#111!important}';
   (document.head || document.documentElement).appendChild(style);
 
   function limit(job) {
@@ -36,19 +38,12 @@
     const content = doc.body?.textContent || '';
     return content.match(/\bIMDB\s*:\s*(?:https?:\/\/)?(?:www\.)?imdb\.com\/title\/(tt\d+)/i)?.[1] || null;
   }
-  function details(url) {
-    if (!detailCache.has(url)) detailCache.set(url, limit(async () => {
-      const response = await fetch(url, {credentials:'same-origin'});
-      if (!response.ok) return null;
-      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const imdb = imdbId(doc);
-      const direct = [...doc.querySelectorAll('a[href*="themoviedb.org/"], meta[content*="themoviedb.org/"]')]
-        .map(el => el.getAttribute('href') || el.getAttribute('content') || '')
-        .map(value => value.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i))
-        .find(Boolean);
-      return {imdb, tmdb:direct ? {type:direct[1].toLowerCase(), id:direct[2]} : null};
-    }));
-    return detailCache.get(url);
+  function currentPageDetails() {
+    const imdb = imdbId(document);
+    const direct = [...document.querySelectorAll('a[href*="themoviedb.org/"],meta[content*="themoviedb.org/"]')]
+      .map(el => el.getAttribute('href') || el.getAttribute('content') || '')
+      .map(value => value.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i)).find(Boolean);
+    return {imdb,tmdb:direct ? {type:direct[1].toLowerCase(),id:direct[2]} : null};
   }
   function tmdbFromImdb(id, type) {
     const key = type + ':' + id;
@@ -76,7 +71,8 @@
       'law & order svu': 'Law & Order: Special Victims Unit',
       'law and order svu': 'Law & Order: Special Victims Unit',
       'law & order: svu': 'Law & Order: Special Victims Unit',
-      'greys anatomy': "Grey's Anatomy"
+      'greys anatomy': "Grey's Anatomy",
+      'law and order': 'Law & Order'
     };
     const normalized = name.toLowerCase().replace(/[’‘]/g, "'").replace(/['"]/g, '');
     return {name: aliases[normalized] || name, year: match ? Number(match[2]) : null};
@@ -113,34 +109,198 @@
     return tmdbCache.get(key);
   }
 
-  function tvmazeFallback(title) {
+  function tvmazeFallback(title, synopsis = '') {
     const {name, year} = catalogName(title);
-    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' + synopsis.slice(0,120);
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
       const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
       if (!response.ok) return null;
       const entries = await response.json();
-      const norm = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const norm = str => (str || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/&/g,' and ').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const tokens = str => new Set((str || '').toLowerCase()
+        .replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9 ]/g, ' ')
+        .split(/\s+/).filter(word => word.length > 4 &&
+          !['there','their','these','about','which','where','after','while','being','through'].includes(word)));
+      const reference = tokens(synopsis);
       const candidates = entries.map(entry => entry.show).filter(show =>
         norm(show.name) === norm(name) && (!year || Number((show.premiered || '').slice(0,4)) === year)
         && /^tt\d+$/.test(show.externals?.imdb || '')
       );
-      return candidates.length === 1 ? {imdb:candidates[0].externals.imdb, tmdb:null} : null;
+      if (candidates.length === 1) return {imdb:candidates[0].externals.imdb,tmdb:null};
+      // Ambiguous names: require a strong, uniquely best description match.
+      if (reference.size < 5) return null;
+      const scored = candidates.map(show => {
+        const words = tokens(show.summary || '');
+        const matched = [...reference].filter(word => words.has(word)).length;
+        return {show, matched, score: matched / reference.size};
+      }).sort((a,b) => b.score-a.score);
+      const best = scored[0], next = scored[1];
+      if (!best || best.matched < 3 || best.score < 0.35 ||
+          (next && best.matched - next.matched < 3)) return null;
+      return {imdb:best.show.externals.imdb,tmdb:null};
     }));
     return tmdbCache.get(key);
+  }
+
+  async function chooseCandidate(wrap, title, type, service) {
+    let panel = wrap.querySelector('.izrota-choices');
+    if (panel) { panel.remove(); return; }
+    panel = document.createElement('div');
+    panel.className = 'izrota-choices';
+    panel.setAttribute('role','dialog');
+    panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
+    panel.textContent = 'Olası yapımlar aranıyor…';
+    wrap.append(panel);
+    const close = () => panel.remove();
+    // Capture outside clicks even when PSA uses click handlers on its cards.
+    // Defer listener installation so the opening click cannot close the panel.
+    if (!globalThis.__izrotaOutsidePickerInstalled) {
+      globalThis.__izrotaOutsidePickerInstalled = true;
+      document.addEventListener('pointerdown', event => {
+        document.querySelectorAll('.izrota-choices').forEach(openPanel => {
+          if (!openPanel.parentElement?.contains(event.target)) openPanel.remove();
+        });
+      }, true);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') document.querySelectorAll('.izrota-choices').forEach(openPanel => openPanel.remove());
+      }, true);
+    }
+    const header = document.createElement('div');
+    header.className = 'izrota-choices-header';
+    const label = document.createElement('strong');
+    label.textContent = 'Doğru yapımı seç';
+    const dismiss = document.createElement('button');
+    dismiss.textContent = '×';
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label','Kapat');
+    dismiss.onclick = close;
+    header.append(label,dismiss);
+    try {
+      const {name,year} = catalogName(title);
+      let matches;
+      if (type === 'tv') {
+        const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
+        if (!response.ok) throw Error('Adaylar yüklenemedi.');
+        const data = await response.json();
+        const norm = str => (str || '').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+        matches = data.map(item=>item.show).filter(show=>norm(show.name)===norm(name)
+          && (!year || Number((show.premiered || '').slice(0,4))===year)
+          && /^tt\d+$/.test(show.externals?.imdb || '')).slice(0,8);
+      } else {
+        const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
+        const query = 'SELECT DISTINCT ?imdb ?id ?date ?image WHERE { ?item rdfs:label "'+literal+
+          '"@en; wdt:P345 ?imdb; wdt:P4947 ?id. OPTIONAL { ?item wdt:P577 ?date. } OPTIONAL { ?item wdt:P18 ?image. } } LIMIT 30';
+        const response = await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),
+          {headers:{Accept:'application/sparql-results+json'}});
+        if(!response.ok) throw Error('Adaylar yüklenemedi.');
+        const data = await response.json();
+        const rows = (data.results?.bindings || []).map(row => ({
+          imdb:row.imdb?.value,id:row.id?.value,date:row.date?.value,image:row.image?.value
+        })).filter(row => /^tt\d+$/.test(row.imdb||'') && /^\d+$/.test(row.id||'')
+          && (!year || Number((row.date||'').slice(0,4))===year));
+        matches = [...new Map(rows.map(row=>[row.imdb+':'+row.id,row])).values()]
+          .slice(0,8).map(row=>({name,premiered:row.date,externals:{imdb:row.imdb},
+            image:{medium:row.image},tmdbId:row.id}));
+      }
+      panel.replaceChildren(header);
+      if (!matches.length) { const p=document.createElement('p'); p.textContent='Doğrulanabilir aday bulunamadı.';panel.append(p);return; }
+      for(const show of matches) {
+        const option=document.createElement('button');
+        option.type='button';
+        option.className='izrota-choice';
+        const poster=document.createElement('img');
+        if(show.image?.medium) {poster.src=show.image.medium;poster.alt='';poster.loading='lazy';}
+        const details=document.createElement('span');
+        details.textContent=show.name+' ('+(show.premiered?.slice(0,4)||'Yıl bilinmiyor')+')';
+        option.append(poster,details);
+        option.onclick=async()=>{
+          const imdb=show.externals.imdb;
+          if(service==='IMDb') {
+            window.open('https://www.imdb.com/title/'+imdb+'/', '_blank','noopener');
+            close();
+            return;
+          }
+          if (show.tmdbId) {
+            window.open('https://www.themoviedb.org/'+type+'/'+show.tmdbId,'_blank','noopener');
+            close();
+            return;
+          }
+          const tab=window.open('about:blank','_blank');
+          details.textContent='TMDb bağlantısı doğrulanıyor…';
+          const found=await tmdbFromImdb(imdb,'tv').catch(()=>null);
+          if(found) {
+            if(tab) tab.location.replace('https://www.themoviedb.org/tv/'+found.id);
+            close();
+          } else {
+            if(tab) tab.close();
+            details.textContent='Bu adayın TMDb kimliği bulunamadı.';
+          }
+        };
+        panel.append(option);
+      }
+    }catch(e){panel.replaceChildren(header);const p=document.createElement('p');p.textContent='Adaylar yüklenemedi.';panel.append(p);}
+  }
+  function addPicker(wrap,name,title,type) {
+    const button=document.createElement('button');
+    button.type='button';button.textContent=name+' ?';
+    button.dataset.izrotaService=name.toLowerCase();
+    button.title=title+' — olası yapımları göster';
+    button.onclick=()=>chooseCandidate(wrap,title,type,name);
+    wrap.append(button);
   }
 
   function addButton(wrap, name, url, title) {
     const a = document.createElement('a');
     a.href = url;
     a.textContent = name;
+    a.dataset.izrotaService=name.toLowerCase();
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.title = title;
     a.setAttribute('aria-label', title);
     wrap.append(a);
   }
+
+  function detailPageLinks() {
+    if (!allowed.test(location.pathname)) return;
+    const heading = document.querySelector('main h1, article h1, .entry-title, .post-title, h1');
+    if (!heading || heading.querySelector('.izrota-catalog-links') || heading.dataset.izrotaDetailPending) return;
+    const title = heading.textContent.trim();
+    if (!title) return;
+    heading.dataset.izrotaDetailPending = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'izrota-catalog-links';
+    wrap.style.cssText = 'font-size:initial;vertical-align:middle;margin-left:12px';
+    heading.append(wrap);
+    const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
+    (async () => {
+      const data = currentPageDetails();
+      let fallback = null;
+      if (!data?.imdb) fallback = await titleFallback(title, type).catch(() => null);
+      if (!data?.imdb && !fallback && type === 'tv') {
+        const synopsis = document.querySelector('.entry-content p,article p,.post-content p')?.textContent?.trim() || '';
+        fallback = await tvmazeFallback(title, synopsis).catch(() => null);
+      }
+      if (!wrap.isConnected) return;
+      const imdb = data?.imdb || fallback?.imdb;
+      if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/'+imdb+'/',title+' — IMDb sayfası');
+      const tmdb = data?.tmdb?.type === type ? data.tmdb :
+        fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type).catch(() => null) : null);
+      if (!wrap.isConnected) return;
+      if (tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/'+type+'/'+tmdb.id,title+' — TMDb sayfası');
+      if (!imdb) addPicker(wrap,'IMDb',title,type);
+      if (!tmdb) addPicker(wrap,'TMDb',title,type);
+    })().catch(() => {
+      if (wrap.isConnected) {
+        if (!wrap.querySelector('[data-izrota-service="imdb"]')) addPicker(wrap,'IMDb',title,type);
+        if (!wrap.querySelector('[data-izrota-service="tmdb"]')) addPicker(wrap,'TMDb',title,type);
+      }
+    });
+  }
+
   function addLinks() {
+    detailPageLinks();
     document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href],h4 a[href],h5 a[href],h6 a[href],.entry-title a[href],.post-title a[href]').forEach(link => {
       let url;
       try { url = new URL(link.href,location.href); } catch { return; }
@@ -153,17 +313,26 @@
       wrap.className = 'izrota-catalog-links';
       link.insertAdjacentElement('afterend',wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
-      details(url.href).then(async data => {
+      Promise.resolve().then(async () => {
+        const data = null;
         let fallback = null;
         if (!data?.imdb) fallback = await titleFallback(title,type);
-        if (!data?.imdb && !fallback && type === 'tv') fallback = await tvmazeFallback(title);
+        if (!data?.imdb && !fallback && type === 'tv') {
+          const card = heading.closest('article,.post,.entry,.post-item,.blog-item') || heading.parentElement?.parentElement;
+          const synopsis = card?.querySelector('.entry-content,.post-excerpt,.excerpt,.description,p')?.textContent?.trim() || '';
+          fallback = await tvmazeFallback(title,synopsis);
+        }
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
         if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
         const tmdb = data?.tmdb?.type === type ? data.tmdb :
           fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type) : null);
         if (wrap.isConnected && tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id,title + ' — TMDb sayfası');
-      }).catch(() => {});
+        if (wrap.isConnected && !imdb) addPicker(wrap,'IMDb',title,type);
+        if (wrap.isConnected && !tmdb) addPicker(wrap,'TMDb',title,type);
+      }).catch(() => {
+        if (wrap.isConnected) { addPicker(wrap,'IMDb',title,type); addPicker(wrap,'TMDb',title,type); }
+      });
     });
   }
   let queued = false;
