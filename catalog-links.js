@@ -160,6 +160,19 @@
     panel.textContent = 'Olası yapımlar aranıyor…';
     wrap.append(panel);
     const close = () => panel.remove();
+    // Capture outside clicks even when PSA uses click handlers on its cards.
+    // Defer listener installation so the opening click cannot close the panel.
+    if (!globalThis.__izrotaOutsidePickerInstalled) {
+      globalThis.__izrotaOutsidePickerInstalled = true;
+      document.addEventListener('pointerdown', event => {
+        document.querySelectorAll('.izrota-choices').forEach(openPanel => {
+          if (!openPanel.parentElement?.contains(event.target)) openPanel.remove();
+        });
+      }, true);
+      document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') document.querySelectorAll('.izrota-choices').forEach(openPanel => openPanel.remove());
+      }, true);
+    }
     const header = document.createElement('div');
     header.className = 'izrota-choices-header';
     const label = document.createElement('strong');
