@@ -99,6 +99,25 @@
     return tmdbCache.get(key);
   }
 
+  function tvmazeFallback(title) {
+    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
+    const name = (match ? match[1] : title).replace(/\s*\(S\d+\)\s*$/i, '').trim();
+    const year = match ? Number(match[2]) : null;
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
+    if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
+      const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
+      if (!response.ok) return null;
+      const entries = await response.json();
+      const norm = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const candidates = entries.map(entry => entry.show).filter(show =>
+        norm(show.name) === norm(name) && (!year || Number((show.premiered || '').slice(0,4)) === year)
+        && /^tt\d+$/.test(show.externals?.imdb || '')
+      );
+      return candidates.length === 1 ? {imdb:candidates[0].externals.imdb, tmdb:null} : null;
+    }));
+    return tmdbCache.get(key);
+  }
+
   function addButton(wrap, name, url, title) {
     const a = document.createElement('a');
     a.href = url;
@@ -125,6 +144,7 @@
       details(url.href).then(async data => {
         let fallback = null;
         if (!data?.imdb) fallback = await titleFallback(title,type);
+        if (!data?.imdb && !fallback && type === 'tv') fallback = await tvmazeFallback(title);
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
         if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
