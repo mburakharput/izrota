@@ -76,7 +76,8 @@
       'law & order svu': 'Law & Order: Special Victims Unit',
       'law and order svu': 'Law & Order: Special Victims Unit',
       'law & order: svu': 'Law & Order: Special Victims Unit',
-      'greys anatomy': "Grey's Anatomy"
+      'greys anatomy': "Grey's Anatomy",
+      'law and order': 'Law & Order'
     };
     const normalized = name.toLowerCase().replace(/[’‘]/g, "'").replace(/['"]/g, '');
     return {name: aliases[normalized] || name, year: match ? Number(match[2]) : null};
@@ -113,19 +114,36 @@
     return tmdbCache.get(key);
   }
 
-  function tvmazeFallback(title) {
+  function tvmazeFallback(title, synopsis = '') {
     const {name, year} = catalogName(title);
-    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' + synopsis.slice(0,120);
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
       const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
       if (!response.ok) return null;
       const entries = await response.json();
-      const norm = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const norm = str => (str || '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/&/g,' and ').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const tokens = str => new Set((str || '').toLowerCase()
+        .replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9 ]/g, ' ')
+        .split(/\s+/).filter(word => word.length > 4 &&
+          !['there','their','these','about','which','where','after','while','being','through'].includes(word)));
+      const reference = tokens(synopsis);
       const candidates = entries.map(entry => entry.show).filter(show =>
         norm(show.name) === norm(name) && (!year || Number((show.premiered || '').slice(0,4)) === year)
         && /^tt\d+$/.test(show.externals?.imdb || '')
       );
-      return candidates.length === 1 ? {imdb:candidates[0].externals.imdb, tmdb:null} : null;
+      if (candidates.length === 1) return {imdb:candidates[0].externals.imdb,tmdb:null};
+      // Ambiguous names: require a strong, uniquely best description match.
+      if (reference.size < 5) return null;
+      const scored = candidates.map(show => {
+        const words = tokens(show.summary || '');
+        const matched = [...reference].filter(word => words.has(word)).length;
+        return {show, matched, score: matched / reference.size};
+      }).sort((a,b) => b.score-a.score);
+      const best = scored[0], next = scored[1];
+      if (!best || best.matched < 3 || best.score < 0.35 ||
+          (next && best.matched - next.matched < 3)) return null;
+      return {imdb:best.show.externals.imdb,tmdb:null};
     }));
     return tmdbCache.get(key);
   }
@@ -156,7 +174,11 @@
       details(url.href).then(async data => {
         let fallback = null;
         if (!data?.imdb) fallback = await titleFallback(title,type);
-        if (!data?.imdb && !fallback && type === 'tv') fallback = await tvmazeFallback(title);
+        if (!data?.imdb && !fallback && type === 'tv') {
+          const card = heading.closest('article,.post,.entry,.post-item,.blog-item') || heading.parentElement?.parentElement;
+          const synopsis = card?.querySelector('.entry-content,.post-excerpt,.excerpt,.description,p')?.textContent?.trim() || '';
+          fallback = await tvmazeFallback(title,synopsis);
+        }
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
         if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
