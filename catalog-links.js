@@ -3,7 +3,7 @@
   if (location.hostname !== 'psa.wf' || globalThis.__izrotaCatalogLinks) return;
   globalThis.__izrotaCatalogLinks = true;
   const allowed = /^\/(?:movie|movies|tv-show)\/[^/]+\/?$/i;
-  const detailCache = new Map(), tmdbCache = new Map();
+  const tmdbCache = new Map();
   const queue = [];
   let active = 0;
   const style = document.createElement('style');
@@ -38,19 +38,12 @@
     const content = doc.body?.textContent || '';
     return content.match(/\bIMDB\s*:\s*(?:https?:\/\/)?(?:www\.)?imdb\.com\/title\/(tt\d+)/i)?.[1] || null;
   }
-  function details(url) {
-    if (!detailCache.has(url)) detailCache.set(url, limit(async () => {
-      const response = await fetch(url, {credentials:'same-origin'});
-      if (!response.ok) return null;
-      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const imdb = imdbId(doc);
-      const direct = [...doc.querySelectorAll('a[href*="themoviedb.org/"], meta[content*="themoviedb.org/"]')]
-        .map(el => el.getAttribute('href') || el.getAttribute('content') || '')
-        .map(value => value.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i))
-        .find(Boolean);
-      return {imdb, tmdb:direct ? {type:direct[1].toLowerCase(), id:direct[2]} : null};
-    }));
-    return detailCache.get(url);
+  function currentPageDetails() {
+    const imdb = imdbId(document);
+    const direct = [...document.querySelectorAll('a[href*="themoviedb.org/"],meta[content*="themoviedb.org/"]')]
+      .map(el => el.getAttribute('href') || el.getAttribute('content') || '')
+      .map(value => value.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i)).find(Boolean);
+    return {imdb,tmdb:direct ? {type:direct[1].toLowerCase(),id:direct[2]} : null};
   }
   function tmdbFromImdb(id, type) {
     const key = type + ':' + id;
@@ -282,7 +275,7 @@
     heading.append(wrap);
     const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
     (async () => {
-      const data = await details(location.href).catch(() => null);
+      const data = currentPageDetails();
       let fallback = null;
       if (!data?.imdb) fallback = await titleFallback(title, type).catch(() => null);
       if (!data?.imdb && !fallback && type === 'tv') {
@@ -320,7 +313,8 @@
       wrap.className = 'izrota-catalog-links';
       link.insertAdjacentElement('afterend',wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
-      details(url.href).then(async data => {
+      Promise.resolve().then(async () => {
+        const data = null;
         let fallback = null;
         if (!data?.imdb) fallback = await titleFallback(title,type);
         if (!data?.imdb && !fallback && type === 'tv') {
