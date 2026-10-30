@@ -171,14 +171,31 @@
     header.append(label,dismiss);
     try {
       const {name,year} = catalogName(title);
-      if (type !== 'tv') { panel.textContent='Film adayları bu kaynakta bulunamıyor.'; return; }
-      const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
-      if (!response.ok) throw Error('Adaylar yüklenemedi.');
-      const data = await response.json();
-      const norm = str => (str || '').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
-      const matches = data.map(item=>item.show).filter(show=>norm(show.name)===norm(name)
-        && (!year || Number((show.premiered || '').slice(0,4))===year)
-        && /^tt\d+$/.test(show.externals?.imdb || '')).slice(0,8);
+      let matches;
+      if (type === 'tv') {
+        const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
+        if (!response.ok) throw Error('Adaylar yüklenemedi.');
+        const data = await response.json();
+        const norm = str => (str || '').toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]/g,'');
+        matches = data.map(item=>item.show).filter(show=>norm(show.name)===norm(name)
+          && (!year || Number((show.premiered || '').slice(0,4))===year)
+          && /^tt\d+$/.test(show.externals?.imdb || '')).slice(0,8);
+      } else {
+        const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
+        const query = 'SELECT DISTINCT ?imdb ?id ?date ?image WHERE { ?item rdfs:label "'+literal+
+          '"@en; wdt:P345 ?imdb; wdt:P4947 ?id. OPTIONAL { ?item wdt:P577 ?date. } OPTIONAL { ?item wdt:P18 ?image. } } LIMIT 30';
+        const response = await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),
+          {headers:{Accept:'application/sparql-results+json'}});
+        if(!response.ok) throw Error('Adaylar yüklenemedi.');
+        const data = await response.json();
+        const rows = (data.results?.bindings || []).map(row => ({
+          imdb:row.imdb?.value,id:row.id?.value,date:row.date?.value,image:row.image?.value
+        })).filter(row => /^tt\d+$/.test(row.imdb||'') && /^\d+$/.test(row.id||'')
+          && (!year || Number((row.date||'').slice(0,4))===year));
+        matches = [...new Map(rows.map(row=>[row.imdb+':'+row.id,row])).values()]
+          .slice(0,8).map(row=>({name,premiered:row.date,externals:{imdb:row.imdb},
+            image:{medium:row.image},tmdbId:row.id}));
+      }
       panel.replaceChildren(header);
       if (!matches.length) { const p=document.createElement('p'); p.textContent='Doğrulanabilir aday bulunamadı.';panel.append(p);return; }
       for(const show of matches) {
@@ -198,8 +215,8 @@
             return;
           }
           details.textContent='TMDb bağlantısı doğrulanıyor…';
-          const found=await tmdbFromImdb(imdb,'tv').catch(()=>null);
-          if(found) {window.open('https://www.themoviedb.org/tv/'+found.id,'_blank','noopener');close();}
+          const found=show.tmdbId ? {id:show.tmdbId} : await tmdbFromImdb(imdb,'tv').catch(()=>null);
+          if(found) {window.open('https://www.themoviedb.org/'+type+'/'+found.id,'_blank','noopener');close();}
           else details.textContent='Bu adayın TMDb kimliği bulunamadı.';
         };
         panel.append(option);
