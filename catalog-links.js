@@ -129,11 +129,11 @@
     wrap.append(a);
   }
   function addLinks() {
-    document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href]').forEach(link => {
+    document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href],h4 a[href],h5 a[href],h6 a[href],.entry-title a[href],.post-title a[href]').forEach(link => {
       let url;
       try { url = new URL(link.href,location.href); } catch { return; }
       if (url.origin !== location.origin || !allowed.test(url.pathname)) return;
-      const heading = link.closest('h1,h2,h3');
+      const heading = link.closest('h1,h2,h3,h4,h5,h6,.entry-title,.post-title');
       if (!heading || heading.querySelector('.izrota-catalog-links')) return;
       const title = link.textContent.trim();
       if (!title) return;
