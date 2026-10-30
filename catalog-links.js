@@ -65,6 +65,28 @@
     }));
     return tmdbCache.get(key);
   }
+
+  function titleFallback(title, type) {
+    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
+    if (!match) return Promise.resolve(null);
+    const cleanTitle = match[1].trim();
+    const year = Number(match[2]);
+    const key = 'title:' + type + ':' + cleanTitle + ':' + year;
+    if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
+      const property = type === 'tv' ? 'P4983' : 'P4947';
+      const value = cleanTitle.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
+      const query = 'SELECT DISTINCT ?imdb ?id WHERE { ?item rdfs:label "' + value + '"@en; wdt:P345 ?imdb; wdt:' + property + ' ?id; wdt:P577 ?date. FILTER(YEAR(?date) = ' + year + ') } LIMIT 3';
+      const response = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query), {headers:{Accept:'application/sparql-results+json'}});
+      if (!response.ok) return null;
+      const data = await response.json();
+      const rows = (data.results?.bindings || []).map(row => ({imdb:row.imdb?.value, id:row.id?.value}));
+      const unique = [...new Set(rows.map(row => row.imdb + ':' + row.id))];
+      return unique.length === 1 && /^tt\d+$/.test(rows[0].imdb) && /^\d+$/.test(rows[0].id)
+        ? {imdb:rows[0].imdb, tmdb:{type,id:rows[0].id}} : null;
+    }));
+    return tmdbCache.get(key);
+  }
+
   function addButton(wrap, name, url, title) {
     const a = document.createElement('a');
     a.href = url;
@@ -89,10 +111,13 @@
       link.insertAdjacentElement('afterend',wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
       details(url.href).then(async data => {
-        if (!wrap.isConnected || !data) return;
-        if (data.imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + data.imdb + '/',title + ' — IMDb sayfası');
-        const tmdb = data.tmdb && data.tmdb.type === type ? data.tmdb :
-          data.imdb ? await tmdbFromImdb(data.imdb,type) : null;
+        let fallback = null;
+        if (!data?.imdb) fallback = await titleFallback(title,type);
+        const imdb = data?.imdb || fallback?.imdb;
+        if (!wrap.isConnected) return;
+        if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
+        const tmdb = data?.tmdb?.type === type ? data.tmdb :
+          fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type) : null);
         if (wrap.isConnected && tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id,title + ' — TMDb sayfası');
       }).catch(() => {});
     });
