@@ -22,7 +22,8 @@
     "https://post.rlsbb.to/*",
     "https://rlsbb.to/*",
     "https://api.knaben.org/*",
-    "https://query.wikidata.org/*"
+    "https://query.wikidata.org/*",
+    "https://api.tvmaze.com/*"
   ],
   "background": {
     "service_worker": "background.js"
