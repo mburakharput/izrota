@@ -255,7 +255,46 @@
     a.setAttribute('aria-label', title);
     wrap.append(a);
   }
+
+  function detailPageLinks() {
+    if (!allowed.test(location.pathname)) return;
+    const heading = document.querySelector('main h1, article h1, .entry-title, .post-title, h1');
+    if (!heading || heading.querySelector('.izrota-catalog-links') || heading.dataset.izrotaDetailPending) return;
+    const title = heading.textContent.trim();
+    if (!title) return;
+    heading.dataset.izrotaDetailPending = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'izrota-catalog-links';
+    wrap.style.cssText = 'font-size:initial;vertical-align:middle;margin-left:12px';
+    heading.append(wrap);
+    const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
+    (async () => {
+      const data = await details(location.href).catch(() => null);
+      let fallback = null;
+      if (!data?.imdb) fallback = await titleFallback(title, type).catch(() => null);
+      if (!data?.imdb && !fallback && type === 'tv') {
+        const synopsis = document.querySelector('.entry-content p,article p,.post-content p')?.textContent?.trim() || '';
+        fallback = await tvmazeFallback(title, synopsis).catch(() => null);
+      }
+      if (!wrap.isConnected) return;
+      const imdb = data?.imdb || fallback?.imdb;
+      if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/'+imdb+'/',title+' — IMDb sayfası');
+      const tmdb = data?.tmdb?.type === type ? data.tmdb :
+        fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type).catch(() => null) : null);
+      if (!wrap.isConnected) return;
+      if (tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/'+type+'/'+tmdb.id,title+' — TMDb sayfası');
+      if (!imdb) addPicker(wrap,'IMDb',title,type);
+      if (!tmdb) addPicker(wrap,'TMDb',title,type);
+    })().catch(() => {
+      if (wrap.isConnected) {
+        if (!wrap.querySelector('[data-izrota-service="imdb"]')) addPicker(wrap,'IMDb',title,type);
+        if (!wrap.querySelector('[data-izrota-service="tmdb"]')) addPicker(wrap,'TMDb',title,type);
+      }
+    });
+  }
+
   function addLinks() {
+    detailPageLinks();
     document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href],h4 a[href],h5 a[href],h6 a[href],.entry-title a[href],.post-title a[href]').forEach(link => {
       let url;
       try { url = new URL(link.href,location.href); } catch { return; }
