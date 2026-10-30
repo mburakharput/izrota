@@ -67,22 +67,53 @@
   }
 
   function titleFallback(title, type) {
+    // PSA usually omits the release year for television programmes.
     const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
-    if (!match) return Promise.resolve(null);
-    const cleanTitle = match[1].trim();
-    const year = Number(match[2]);
-    const key = 'title:' + type + ':' + cleanTitle + ':' + year;
+    const cleanTitle = (match ? match[1] : title).replace(/\s*\(S\d+\)\s*$/i, '').trim();
+    const year = match ? Number(match[2]) : null;
+    if (!cleanTitle || cleanTitle.length > 140) return Promise.resolve(null);
+    const key = 'title:' + type + ':' + cleanTitle.toLowerCase() + ':' + (year || '');
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
       const property = type === 'tv' ? 'P4983' : 'P4947';
       const value = cleanTitle.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
-      const query = 'SELECT DISTINCT ?imdb ?id WHERE { ?item rdfs:label "' + value + '"@en; wdt:P345 ?imdb; wdt:' + property + ' ?id; wdt:P577 ?date. FILTER(YEAR(?date) = ' + year + ') } LIMIT 3';
-      const response = await fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query), {headers:{Accept:'application/sparql-results+json'}});
+      // Require both IMDb and TMDb identifiers on the same item. Never guess from
+      // the first search result; ambiguity deliberately produces no shortcut.
+      const query = 'SELECT DISTINCT ?imdb ?id ?date WHERE { ?item rdfs:label "' + value +
+        '"@en; wdt:P345 ?imdb; wdt:' + property +
+        ' ?id. OPTIONAL { ?item wdt:P577 ?date. } } LIMIT 30';
+      const response = await fetch('https://query.wikidata.org/sparql?format=json&query=' +
+        encodeURIComponent(query), {headers:{Accept:'application/sparql-results+json'}});
       if (!response.ok) return null;
       const data = await response.json();
-      const rows = (data.results?.bindings || []).map(row => ({imdb:row.imdb?.value, id:row.id?.value}));
-      const unique = [...new Set(rows.map(row => row.imdb + ':' + row.id))];
-      return unique.length === 1 && /^tt\d+$/.test(rows[0].imdb) && /^\d+$/.test(rows[0].id)
-        ? {imdb:rows[0].imdb, tmdb:{type,id:rows[0].id}} : null;
+      let rows = (data.results?.bindings || []).map(row => ({
+        imdb: row.imdb?.value, id: row.id?.value, date: row.date?.value
+      })).filter(row => /^tt\d+$/.test(row.imdb) && /^\d+$/.test(row.id));
+      if (year) {
+        // When an item's release date is absent, prefer no shortcut to a wrong title.
+        rows = rows.filter(row => row.date && Number(row.date.slice(0,4)) === year);
+      }
+      const unique = [...new Map(rows.map(row => [row.imdb + ':' + row.id,row])).values()];
+      return unique.length === 1
+        ? {imdb: unique[0].imdb, tmdb:{type,id:unique[0].id}} : null;
+    }));
+    return tmdbCache.get(key);
+  }
+
+  function tvmazeFallback(title) {
+    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
+    const name = (match ? match[1] : title).replace(/\s*\(S\d+\)\s*$/i, '').trim();
+    const year = match ? Number(match[2]) : null;
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
+    if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
+      const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
+      if (!response.ok) return null;
+      const entries = await response.json();
+      const norm = str => str.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const candidates = entries.map(entry => entry.show).filter(show =>
+        norm(show.name) === norm(name) && (!year || Number((show.premiered || '').slice(0,4)) === year)
+        && /^tt\d+$/.test(show.externals?.imdb || '')
+      );
+      return candidates.length === 1 ? {imdb:candidates[0].externals.imdb, tmdb:null} : null;
     }));
     return tmdbCache.get(key);
   }
@@ -98,11 +129,11 @@
     wrap.append(a);
   }
   function addLinks() {
-    document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href]').forEach(link => {
+    document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href],h4 a[href],h5 a[href],h6 a[href],.entry-title a[href],.post-title a[href]').forEach(link => {
       let url;
       try { url = new URL(link.href,location.href); } catch { return; }
       if (url.origin !== location.origin || !allowed.test(url.pathname)) return;
-      const heading = link.closest('h1,h2,h3');
+      const heading = link.closest('h1,h2,h3,h4,h5,h6,.entry-title,.post-title');
       if (!heading || heading.querySelector('.izrota-catalog-links')) return;
       const title = link.textContent.trim();
       if (!title) return;
@@ -113,6 +144,7 @@
       details(url.href).then(async data => {
         let fallback = null;
         if (!data?.imdb) fallback = await titleFallback(title,type);
+        if (!data?.imdb && !fallback && type === 'tv') fallback = await tvmazeFallback(title);
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
         if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
