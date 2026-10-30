@@ -1,72 +1,108 @@
 (() => {
   'use strict';
-  if (location.hostname !== 'psa.wf' || window.__izrotaCatalogLinks) return;
-  window.__izrotaCatalogLinks = true;
-
+  if (location.hostname !== 'psa.wf' || globalThis.__izrotaCatalogLinks) return;
+  globalThis.__izrotaCatalogLinks = true;
   const allowed = /^\/(?:movie|movies|tv-show)\/[^/]+\/?$/i;
-  const cache = new Map();
+  const detailCache = new Map(), tmdbCache = new Map();
+  const queue = [];
+  let active = 0;
   const style = document.createElement('style');
   style.textContent = '.izrota-catalog-links{display:inline-flex;gap:5px;vertical-align:middle;margin-inline-start:8px;flex-wrap:wrap}.izrota-catalog-links a{font:600 11px/1.5 system-ui,sans-serif!important;text-decoration:none!important;background:#202b40;color:white!important;border:1px solid #52637d;border-radius:5px;padding:1px 6px;white-space:nowrap}.izrota-catalog-links a:hover{background:#354d70!important;color:#fff!important}';
   (document.head || document.documentElement).appendChild(style);
 
-  function info(link) {
-    const raw = link.textContent.trim();
-    const year = raw.match(/\((19|20)\d{2}\)/)?.[0] || '';
-    const title = raw.replace(/\s*\((?:19|20)\d{2}\)\s*$/, '').replace(/\s*\(S\d+\)\s*$/i, '').trim();
-    return { title, query: [title, year].filter(Boolean).join(' ') };
+  function limit(job) {
+    return new Promise(resolve => {
+      queue.push({job, resolve});
+      pump();
+    });
   }
-  function external(url, label, title) {
+  function pump() {
+    while (active < 3 && queue.length) {
+      const task = queue.shift();
+      active++;
+      Promise.resolve().then(task.job).catch(() => null).then(task.resolve).finally(() => {
+        active--;
+        pump();
+      });
+    }
+  }
+  function imdbId(doc) {
+    const links = [...doc.querySelectorAll('a[href*="imdb.com/title/"], meta[content*="imdb.com/title/"]')]
+      .map(el => el.getAttribute('href') || el.getAttribute('content') || '');
+    for (const value of links) {
+      const found = value.match(/(?:https?:\/\/)?(?:www\.)?imdb\.com\/title\/(tt\d+)/i);
+      if (found) return found[1];
+    }
+    const content = doc.body?.textContent || '';
+    return content.match(/\bIMDB\s*:\s*(?:https?:\/\/)?(?:www\.)?imdb\.com\/title\/(tt\d+)/i)?.[1] || null;
+  }
+  function details(url) {
+    if (!detailCache.has(url)) detailCache.set(url, limit(async () => {
+      const response = await fetch(url, {credentials:'same-origin'});
+      if (!response.ok) return null;
+      const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const imdb = imdbId(doc);
+      const direct = [...doc.querySelectorAll('a[href*="themoviedb.org/"], meta[content*="themoviedb.org/"]')]
+        .map(el => el.getAttribute('href') || el.getAttribute('content') || '')
+        .map(value => value.match(/themoviedb\.org\/(movie|tv)\/(\d+)/i))
+        .find(Boolean);
+      return {imdb, tmdb:direct ? {type:direct[1].toLowerCase(), id:direct[2]} : null};
+    }));
+    return detailCache.get(url);
+  }
+  function tmdbFromImdb(id, type) {
+    const key = type + ':' + id;
+    if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
+      // Wikidata relates IMDb P345 to TMDb movie P4947 or TV P4983 on the same entity.
+      const property = type === 'tv' ? 'P4983' : 'P4947';
+      const query = 'SELECT DISTINCT ?id WHERE { ?item wdt:P345 "' + id + '" ; wdt:' + property + ' ?id. } LIMIT 2';
+      const endpoint = 'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query);
+      const response = await fetch(endpoint, {headers:{Accept:'application/sparql-results+json'}});
+      if (!response.ok) return null;
+      const data = await response.json();
+      const values = [...new Set((data.results?.bindings || []).map(row => row.id?.value).filter(v => /^\d+$/.test(v)))];
+      return values.length === 1 ? {type, id:values[0]} : null;
+    }));
+    return tmdbCache.get(key);
+  }
+  function addButton(wrap, name, url, title) {
     const a = document.createElement('a');
-    a.textContent = label;
     a.href = url;
+    a.textContent = name;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.title = title;
     a.setAttribute('aria-label', title);
-    return a;
-  }
-  async function imdbFromPage(url) {
-    if (!cache.has(url)) cache.set(url, fetch(url, {credentials: 'same-origin'}).then(r => {
-      if (!r.ok) return null;
-      return r.text();
-    }).then(html => {
-      const doc = new DOMParser().parseFromString(html || '', 'text/html');
-      const text = doc.body?.textContent || '';
-      const id = text.match(/\bIMDB\s*:\s*https?:\/\/(?:www\.)?imdb\.com\/title\/(tt\d+)/i)?.[1];
-      return id || null;
-    }).catch(() => null));
-    return cache.get(url);
+    wrap.append(a);
   }
   function addLinks() {
-    document.querySelectorAll('h1 a[href], h2 a[href], h3 a[href]').forEach(link => {
+    document.querySelectorAll('h1 a[href],h2 a[href],h3 a[href]').forEach(link => {
       let url;
-      try { url = new URL(link.href, location.href); } catch { return; }
+      try { url = new URL(link.href,location.href); } catch { return; }
       if (url.origin !== location.origin || !allowed.test(url.pathname)) return;
       const heading = link.closest('h1,h2,h3');
       if (!heading || heading.querySelector('.izrota-catalog-links')) return;
-      const {title, query} = info(link);
-      if (!title || !query) return;
+      const title = link.textContent.trim();
+      if (!title) return;
       const wrap = document.createElement('span');
       wrap.className = 'izrota-catalog-links';
-      const imdb = external('https://www.imdb.com/find/?q=' + encodeURIComponent(query), 'IMDb', title + ' — IMDb araması');
-      const tmdb = external('https://www.themoviedb.org/search?query=' + encodeURIComponent(query), 'TMDb', title + ' — TMDb araması');
-      wrap.append(imdb, tmdb);
-      link.insertAdjacentElement('afterend', wrap);
-      // The PSA detail page often contains an exact IMDb title identifier.
-      imdbFromPage(url.href).then(id => {
-        if (!id || !imdb.isConnected) return;
-        imdb.href = 'https://www.imdb.com/title/' + id + '/';
-        imdb.title = title + ' — IMDb sayfası';
-        imdb.setAttribute('aria-label', imdb.title);
-      });
+      link.insertAdjacentElement('afterend',wrap);
+      const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
+      details(url.href).then(async data => {
+        if (!wrap.isConnected || !data) return;
+        if (data.imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + data.imdb + '/',title + ' — IMDb sayfası');
+        const tmdb = data.tmdb && data.tmdb.type === type ? data.tmdb :
+          data.imdb ? await tmdbFromImdb(data.imdb,type) : null;
+        if (wrap.isConnected && tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id,title + ' — TMDb sayfası');
+      }).catch(() => {});
     });
   }
   let queued = false;
   const observer = new MutationObserver(() => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; addLinks(); });
+    requestAnimationFrame(() => {queued = false; addLinks();});
   });
   addLinks();
-  observer.observe(document.documentElement, {subtree: true, childList: true});
+  observer.observe(document.documentElement,{subtree:true,childList:true});
 })();
