@@ -114,7 +114,6 @@
   }
 
   function tvmazeFallback(title) {
-    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
     const {name, year} = catalogName(title);
     const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
