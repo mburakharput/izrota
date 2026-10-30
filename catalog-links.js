@@ -66,11 +66,25 @@
     return tmdbCache.get(key);
   }
 
+
+  function catalogName(title) {
+    const noSeason = title.replace(/\s+(?:season|series)\s+\d+(?:\s*[-:]\s*.*)?$/i, '')
+      .replace(/\s+\bS\d{1,2}\b$/i, '').replace(/\s*\(S\d+\)\s*$/i, '').trim();
+    const match = noSeason.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
+    const name = (match ? match[1] : noSeason).trim();
+    const aliases = {
+      'law & order svu': 'Law & Order: Special Victims Unit',
+      'law and order svu': 'Law & Order: Special Victims Unit',
+      'law & order: svu': 'Law & Order: Special Victims Unit',
+      'greys anatomy': "Grey's Anatomy"
+    };
+    const normalized = name.toLowerCase().replace(/[’‘]/g, "'").replace(/['"]/g, '');
+    return {name: aliases[normalized] || name, year: match ? Number(match[2]) : null};
+  }
+
   function titleFallback(title, type) {
     // PSA usually omits the release year for television programmes.
-    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
-    const cleanTitle = (match ? match[1] : title).replace(/\s*\(S\d+\)\s*$/i, '').trim();
-    const year = match ? Number(match[2]) : null;
+    const {name: cleanTitle, year} = catalogName(title);
     if (!cleanTitle || cleanTitle.length > 140) return Promise.resolve(null);
     const key = 'title:' + type + ':' + cleanTitle.toLowerCase() + ':' + (year || '');
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
@@ -100,9 +114,7 @@
   }
 
   function tvmazeFallback(title) {
-    const match = title.match(/^(.*?)\s*\(((?:19|20)\d{2})\)\s*$/);
-    const name = (match ? match[1] : title).replace(/\s*\(S\d+\)\s*$/i, '').trim();
-    const year = match ? Number(match[2]) : null;
+    const {name, year} = catalogName(title);
     const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '');
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
       const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
