@@ -262,6 +262,26 @@
     wrap.append(a);
   }
 
+  function loadingControls(wrap) {
+    for (const service of ['IMDb','TMDb']) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.izrotaService = service.toLowerCase();
+      btn.disabled = true;
+      btn.textContent = service + ' ···';
+      btn.title = service + ' eşleşmesi aranıyor';
+      btn.setAttribute('aria-label', btn.title);
+      wrap.append(btn);
+    }
+  }
+  function completeControl(wrap, service, url, title, type) {
+    if (!wrap.isConnected) return;
+    const old = wrap.querySelector('[data-izrota-service="' + service.toLowerCase() + '"]');
+    const temp = document.createElement('span');
+    if (url) addButton(temp, service, url, title + ' — ' + service + ' sayfası');
+    else addPicker(temp, service, title, type);
+    old?.replaceWith(temp.firstElementChild);
+  }
   function detailPageLinks() {
     if (!allowed.test(location.pathname)) return;
     const heading = document.querySelector('main h1, article h1, .entry-title, .post-title, h1');
@@ -273,6 +293,7 @@
     wrap.className = 'izrota-catalog-links';
     wrap.style.cssText = 'font-size:initial;vertical-align:middle;margin-left:12px';
     heading.append(wrap);
+    loadingControls(wrap);
     const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
     (async () => {
       const data = currentPageDetails();
@@ -284,17 +305,16 @@
       }
       if (!wrap.isConnected) return;
       const imdb = data?.imdb || fallback?.imdb;
-      if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/'+imdb+'/',title+' — IMDb sayfası');
+      completeControl(wrap,'IMDb',imdb ? 'https://www.imdb.com/title/'+imdb+'/' : null,title,type);
       const tmdb = data?.tmdb?.type === type ? data.tmdb :
         fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type).catch(() => null) : null);
       if (!wrap.isConnected) return;
-      if (tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/'+type+'/'+tmdb.id,title+' — TMDb sayfası');
-      if (!imdb) addPicker(wrap,'IMDb',title,type);
-      if (!tmdb) addPicker(wrap,'TMDb',title,type);
+      completeControl(wrap,'TMDb',tmdb ? 'https://www.themoviedb.org/'+type+'/'+tmdb.id : null,title,type);
     })().catch(() => {
       if (wrap.isConnected) {
-        if (!wrap.querySelector('[data-izrota-service="imdb"]')) addPicker(wrap,'IMDb',title,type);
-        if (!wrap.querySelector('[data-izrota-service="tmdb"]')) addPicker(wrap,'TMDb',title,type);
+        for (const service of ['IMDb','TMDb']) {
+          if (wrap.querySelector('[data-izrota-service="' + service.toLowerCase() + '"]')?.disabled) completeControl(wrap,service,null,title,type);
+        }
       }
     });
   }
@@ -312,6 +332,7 @@
       const wrap = document.createElement('span');
       wrap.className = 'izrota-catalog-links';
       link.insertAdjacentElement('afterend',wrap);
+      loadingControls(wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
       Promise.resolve().then(async () => {
         const data = null;
@@ -324,14 +345,14 @@
         }
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
-        if (imdb) addButton(wrap,'IMDb','https://www.imdb.com/title/' + imdb + '/',title + ' — IMDb sayfası');
+        completeControl(wrap,'IMDb',imdb ? 'https://www.imdb.com/title/' + imdb + '/' : null,title,type);
         const tmdb = data?.tmdb?.type === type ? data.tmdb :
           fallback?.tmdb || (imdb ? await tmdbFromImdb(imdb,type) : null);
-        if (wrap.isConnected && tmdb) addButton(wrap,'TMDb','https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id,title + ' — TMDb sayfası');
-        if (wrap.isConnected && !imdb) addPicker(wrap,'IMDb',title,type);
-        if (wrap.isConnected && !tmdb) addPicker(wrap,'TMDb',title,type);
+        completeControl(wrap,'TMDb',tmdb ? 'https://www.themoviedb.org/' + tmdb.type + '/' + tmdb.id : null,title,type);
       }).catch(() => {
-        if (wrap.isConnected) { addPicker(wrap,'IMDb',title,type); addPicker(wrap,'TMDb',title,type); }
+        if (wrap.isConnected) for (const service of ['IMDb','TMDb']) {
+          if (wrap.querySelector('[data-izrota-service="' + service.toLowerCase() + '"]')?.disabled) completeControl(wrap,service,null,title,type);
+        }
       });
     });
   }
