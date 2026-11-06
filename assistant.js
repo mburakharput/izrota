@@ -10,6 +10,7 @@
   // Track a stable phase signature and only allow one click per phase.
   let currentStage = '', stageNumber = 0, lastStageChange = Date.now();
   let pendingClick = null;
+  let chainHops = 0;
   function stageSignature() {
     const text = document.body?.innerText || '';
     const phase = text.match(/(?:phase|step|aşama)\s*(\d+)\s*(?:of|\/|\u002f|\/|-)\s*(\d+)/i);
@@ -18,11 +19,9 @@
     const challenge = /(?:verify you are human|captcha|robot doğrulama)/i.test(text);
     const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
       .map(e => normalize(e.textContent || '')).filter(Boolean).slice(0, 3).join('|').slice(0, 160);
-    const active = [...document.querySelectorAll('button, a[href], input[type="submit"], input[type="button"], [role="button"]')]
-      .filter(el => usable(el)).map(el => normalize(el.textContent || el.value || ''))
-      .filter(label => /^(?:continue|next|next step|get link|go to link|devam(?: et)?)$/.test(label)).slice(0, 5);
-    return [location.href, phase ? phase[0].toLowerCase() : '', progressValue, challenge ? 'challenge' : '',
-      heading, active.join('|')].join('::');
+    // A button becoming enabled is not a new redirect stage.
+    return [location.href, phase ? phase[0].toLowerCase() : '', progressValue,
+      challenge ? 'challenge' : '', heading].join('::');
   }
   function advanceStage() {
     const signature = stageSignature();
@@ -32,10 +31,12 @@
       lastStageChange = Date.now();
       pendingClick = null;
       hairmovaScrolls = 0;
+      chrome.runtime.sendMessage({type: 'CHAIN_STAGE', stage: stageNumber})
+        .then(result => { if (result?.hops) chainHops = result.hops; }).catch(() => {});
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-diagnostics2';
+  const assistantBuild = '2.3.8-chain1';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -143,7 +144,7 @@
       panel.id = 'psa-link-assistant';
       panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
       const root = panel.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
+      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="chain-report" type="button">Zincir raporu</button><button id="hide" type="button">Gizle</button></div></section>`;
 
       statusText = root.querySelector('p');
       toggle = root.querySelector('#toggle');
@@ -162,6 +163,22 @@
       root.querySelector('#diagnose').addEventListener('click', () => {
         startDiagnostics();
         root.querySelector('#diagnose').textContent = diagnostics?.running ? 'Tanılamayı durdur' : 'Tanılamayı başlat';
+      });
+      root.querySelector('#chain-report').addEventListener('click', async () => {
+        try {
+          const report = await chrome.runtime.sendMessage({type: 'CHAIN_REPORT'});
+          const lines = ['İzrota 2.3.8 — Reklam zinciri'];
+          for (const [i, event] of (report?.events || []).entries()) {
+            const action = event.kind === 'visit' ? 'Site' :
+              event.kind === 'completed' ? 'Bağlantılar hazır' : 'Aşama';
+            lines.push(`${i + 1}. ${action}: ${event.host}${event.stage == null ? '' : ' / ' + event.stage}`);
+          }
+          if (lines.length === 1) lines.push('Henüz zincir kaydı yok.');
+          await navigator.clipboard.writeText(lines.join('\n'));
+          show('Zincir raporu panoya kopyalandı. Alan adları ve aşamalar kaydedildi.');
+        } catch {
+          show('Zincir raporu kopyalanamadı. Tarayıcı panoya yazmayı engellemiş olabilir.');
+        }
       });
       root.querySelector('#copy-diagnostics').addEventListener('click', async () => {
         const report = diagnosticsReport();
@@ -182,7 +199,7 @@
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
     }
-    statusText.textContent = location.hostname === 'product.hairmova.com' ? `[${assistantBuild}] ${message}` : message;
+    statusText.textContent = (location.hostname === 'product.hairmova.com' ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
     toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
   }
   function go(value, reason) {
@@ -354,7 +371,10 @@
     // Some sites reuse one button for several countdowns. A newly disabled button
     // belongs to a new stage and can be clicked again after it becomes available.
     for (const element of document.querySelectorAll('button, a, input[type="submit"], input[type="button"], [role="button"]')) {
-      if (clicked.has(element) && !usable(element)) clicked.delete(element);
+      if (clicked.has(element) && !usable(element)) {
+        clicked.delete(element);
+        if (pendingClick && Date.now() - pendingClick.time > 1200) pendingClick = null;
+      }
     }
     const allowed = /^(?:continue|click (?:here|below) to continue|continue to (?:link|destination)|get (?:your )?link|go to link|proceed|next|next step|devam(?: et)?|bağlantıya git)$/;
     const candidates = [...document.querySelectorAll('a, button, input[type="submit"], input[type="button"], [role="button"]')]
@@ -406,6 +426,7 @@
     if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip'].includes(location.hostname)) {
       chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer})
         .then(result => {
+          if (result?.hops) chainHops = result.hops;
           if (result?.destination) {
             pendingDestination = result.destination;
             tick();
