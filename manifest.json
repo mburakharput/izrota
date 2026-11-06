@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "İzrota — Bağlantı Asistanı",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -40,7 +40,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://psa.wf/*"
+        "https://psa.wf/*",
+        "https://psa.rip/*"
       ],
       "js": [
         "catalog-links.js"
@@ -50,8 +51,11 @@
     {
       "matches": [
         "https://psa.wf/tv-show/*",
+        "https://psa.rip/tv-show/*",
         "https://psa.wf/movie/*",
-        "https://psa.wf/movies/*"
+        "https://psa.rip/movie/*",
+        "https://psa.wf/movies/*",
+        "https://psa.rip/movies/*"
       ],
       "js": [
         "ui.js",
@@ -72,6 +76,7 @@
         "https://*.oii.la/*",
         "https://get-to.link/*",
         "https://psa.wf/goto/*",
+        "https://psa.rip/goto/*",
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
@@ -95,6 +100,7 @@
         "https://*.oii.la/*",
         "https://get-to.link/*",
         "https://psa.wf/goto/*",
+        "https://psa.rip/goto/*",
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
