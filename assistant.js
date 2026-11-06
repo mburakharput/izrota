@@ -282,6 +282,37 @@
     show(`Sonraki aşamaya hızlı kaydırılıyor… (${hairmovaScrolls}/16)`);
     return true;
   }
+  let srnkyAdDismissals = 0, lastSrnkyAdDismissal = 0;
+  function dismissSrnkyAdOverlay() {
+    // The observed "hola" VPN promotion is a page overlay, not a browser tab.
+    // Only dismiss the exact promo variant with its explicit close action.
+    if (location.hostname !== 'srnky.com' || document.visibilityState !== 'visible') return false;
+    if (srnkyAdDismissals >= 3 || Date.now() - lastSrnkyAdDismissal < 1800) return false;
+    const closes = [...document.querySelectorAll('button, [role="button"], input[type="button"]')]
+      .filter(element => usable(element) &&
+        /^(?:kapatmak|kapat|close)$/i.test((element.textContent || element.value || '').trim()));
+    const matches = closes.filter(button => {
+      let parent = button.parentElement;
+      for (let depth = 0; parent && depth < 6; depth++, parent = parent.parentElement) {
+        const text = (parent.innerText || '').replace(/\s+/g, ' ').trim();
+        if (text.length > 500) break;
+        const rect = parent.getBoundingClientRect();
+        const hasAdLabel = /(?:get premium vpn|unlock the web without limits)/i.test(text);
+        const hasAlternative = /(?:^|\s)(?:devam|continue)(?:\s|$)/i.test(text);
+        if (rect.width >= 180 && rect.width <= 620 &&
+            rect.height >= 70 && rect.height <= 460 &&
+            hasAdLabel && hasAlternative) return true;
+      }
+      return false;
+    });
+    if (matches.length !== 1) return false;
+    const button = matches[0];
+    srnkyAdDismissals++;
+    lastSrnkyAdDismissal = Date.now();
+    show('Sayfanın üzerindeki VPN reklamı kapatılıyor; gerçek yönlendirme korunuyor.');
+    button.click();
+    return true;
+  }
   function adBlockerWarning() {
     // Detect a visible, explicit anti-adblock interstitial; do not spoof or dismiss it.
     const text = (document.body?.innerText || '').slice(0, 15000);
@@ -350,6 +381,7 @@
     if (!ready || !document.body) return;
     if (!enabled) { show('Duraklatıldı.'); return; }
     if (navigating || completed) return;
+    if (dismissSrnkyAdOverlay()) return;
     advanceStage();
     // Hairmova's scroll gate must be processed before any generic countdown handling.
     if (hairmovaScrollStep()) return;
