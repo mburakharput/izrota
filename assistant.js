@@ -95,7 +95,8 @@
   const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
     'digiztechno.com', 'tournguide.com', 'yrtourguide.com', 'techmize.net',
-    'technons.com', 'biovetro.net', 'dailyjobposting.xyz'];
+    'technons.com', 'biovetro.net', 'dailyjobposting.xyz',
+    'clksz.com', 'oii.io', 'inshorturl.com'];
   const downloadHosts = ['send.now', 'hexload.com', 'usersdrive.com', 'fileserve.com', 'katfile.co', 'katfile.com', 'clickupload.click', 'ddownload.com', 'fast-down.com', 'mdiaload.com', 'mega.nz', 'vikingfile.com', 'gofile.io', 'megaup.net', 'nitroflare.com'];
   const belongs = (host, base) => host === base || host.endsWith('.' + base);
   const isShort = () => shortHosts.some(host => belongs(location.hostname, host));
