@@ -34,7 +34,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-srnky-overlay2';
+  const assistantBuild = '2.3.8-srnky-diagnostic3';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -142,7 +142,7 @@
       panel.id = 'psa-link-assistant';
       panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
       const root = panel.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="chain-report" type="button">Zincir raporu</button><button id="hide" type="button">Gizle</button></div></section>`;
+      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="chain-report" type="button">Zincir raporu</button><button id="ad-inspect" type="button">Reklamı tanıla</button><button id="ad-inspect-copy" type="button">İnceleme raporunu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
 
       statusText = root.querySelector('p');
       toggle = root.querySelector('#toggle');
@@ -192,6 +192,15 @@
           const copied = document.execCommand('copy');
           field.remove();
           show(copied ? 'Tanılama raporu panoya kopyalandı.' : 'Kopyalama engellendi; tarayıcı izinlerini kontrol et.');
+        }
+      });
+      root.querySelector('#ad-inspect').addEventListener('click', startSrnkyInspection);
+      root.querySelector('#ad-inspect-copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(srnkyInspectionReport);
+          show('Reklam inceleme raporu panoya kopyalandı.');
+        } catch {
+          show('Kopyalama engellendi. Konsol üzerinden paylaşmak yerine tarayıcı izinlerini kontrol et.');
         }
       });
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
@@ -364,6 +373,98 @@
       return true;
     }
     return false;
+  }
+  // Explicit diagnostic of which DOM surface owns the advertisement close control.
+  // It never stores paths, query strings, cookies, element attributes or page text.
+  let srnkyInspection = null;
+  let srnkyInspectionReport = 'Henüz reklam tanılaması yapılmadı.';
+  function countAdSurfaces() {
+    let frames = 0, inaccessibleFrames = 0, openShadows = 0, closes = 0, promoText = false;
+    try {
+      const roots = [document];
+      const seen = new Set(roots);
+      for (let i = 0; i < roots.length && roots.length < 60; i++) {
+        const root = roots[i];
+        let elements = [];
+        try { elements = [...root.querySelectorAll('*')]; } catch { continue; }
+        for (const el of elements) {
+          if (el.shadowRoot && !seen.has(el.shadowRoot)) {
+            seen.add(el.shadowRoot); openShadows++; roots.push(el.shadowRoot);
+          }
+          if (el.tagName === 'IFRAME') {
+            frames++;
+            try {
+              const content = el.contentDocument;
+              if (content?.body && !seen.has(content)) {
+                seen.add(content); roots.push(content);
+              } else inaccessibleFrames++;
+            } catch { inaccessibleFrames++; }
+          }
+          if (/^(?:button|input)$/i.test(el.tagName || '') ||
+              el.getAttribute?.('role') === 'button') {
+            if (/^(?:kapatmak|kapat|close)$/i.test((el.textContent || el.value || '').trim())) closes++;
+          }
+        }
+        const node = root.body || root.host;
+        if (node && isSrnkyPromo((node.innerText || '').slice(0, 8000))) promoText = true;
+      }
+    } catch {}
+    return {frames, inaccessibleFrames, openShadows, closes, promoText};
+  }
+  function finishSrnkyInspection(clickedEvent, reason) {
+    const session = srnkyInspection;
+    if (!session) return;
+    srnkyInspection = null;
+    document.removeEventListener('click', session.listener, true);
+    clearTimeout(session.timer);
+    const surfaces = countAdSurfaces();
+    let selection = 'tıklama yakalanmadı';
+    if (clickedEvent) {
+      const path = clickedEvent.composedPath?.() || [];
+      const target = path.find(x => x?.nodeType === 1);
+      let rootType = 'belirsiz';
+      try {
+        const root = target?.getRootNode?.();
+        rootType = root === document ? 'ana belge' :
+          root?.nodeType === 11 ? 'shadow kökü' : 'başka belge';
+      } catch {}
+      selection = [rootType, 'hedef=' + (target?.tagName || 'bilinmiyor'),
+        'yol=' + path.filter(x => x?.tagName).slice(0, 5).map(x => x.tagName).join('>')].join('; ');
+    }
+    srnkyInspectionReport = [
+      'İzrota 2.3.8 — srnky reklam tanılama',
+      'Durum: ' + reason,
+      'Seçim: ' + selection,
+      'Iframe sayısı: ' + surfaces.frames,
+      'Erişilemeyen iframe: ' + surfaces.inaccessibleFrames,
+      'Açık shadow kökü: ' + surfaces.openShadows,
+      'Bulunan kapatma düğmesi: ' + surfaces.closes,
+      'Tanıdık VPN reklam metni: ' + (surfaces.promoText ? 'evet' : 'hayır'),
+      'Not: Bu rapor sitenin tam URL adresini, çerezleri ve tıklanan metni içermez.'
+    ].join('\n');
+    show('Reklam incelemesi tamamlandı. "İnceleme raporunu kopyala" düğmesine bas.');
+  }
+  function startSrnkyInspection() {
+    if (location.hostname !== 'srnky.com') {
+      show('Bu reklam incelemesi yalnız srnky.com için kullanılabilir.');
+      return;
+    }
+    if (srnkyInspection) {
+      finishSrnkyInspection(null, 'iptal');
+      return;
+    }
+    // One explicit click selection is captured and cancelled so it cannot open an ad.
+    const listener = event => {
+      if (event.composedPath?.().includes(panel)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      finishSrnkyInspection(event, 'sayfa tıklaması yakalandı');
+    };
+    const timer = setTimeout(() => finishSrnkyInspection(null,
+      '15 saniyede sayfa tıklaması yakalanmadı'), 15000);
+    srnkyInspection = {listener, timer};
+    document.addEventListener('click', listener, true);
+    show('Reklamın Kapatmak düğmesine bir kez tıkla. Bu tıklama yalnız inceleme için yakalanıp engellenecek.');
   }
   function adBlockerWarning() {
     // Detect a visible, explicit anti-adblock interstitial; do not spoof or dismiss it.
