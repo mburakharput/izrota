@@ -14,6 +14,7 @@ async function refresh() {
   document.getElementById('auto-scan').disabled=false;
   paint();
   [tab] = await chrome.tabs.query({active: true, currentWindow: true});
+  await renderAdControls().catch(error => { status.textContent = 'Reklam sekmesi ayarı okunamadı: ' + error.message; });
   try {
     const url = new URL(tab.url);
     add.disabled = url.protocol !== 'https:';
@@ -92,4 +93,65 @@ refresh().catch(error => { status.textContent = error.message; });
 document.getElementById('auto-scan').addEventListener('change',async event=>{
   await chrome.storage.local.set({autoScan:event.target.checked});
   status.textContent=event.target.checked?'Otomatik tarama açık. Açtığın sürümler için arama başlatılır.':'Otomatik tarama kapalı. Karttaki Bağlantıları ara düğmesini kullanabilirsin; mevcut sonuçları Gizle ile kapatabilirsin.';
+});
+
+
+const autoCloseControl = document.getElementById('ad-auto-close');
+const markAdControl = document.getElementById('ad-mark');
+const markAdLabel = document.getElementById('ad-mark-label');
+const blockedAdList = document.getElementById('ad-blocked-list');
+let popupAdConfig = {enabled: false, hosts: [], protected: false};
+async function getAdState(host = '') {
+  const result = await chrome.runtime.sendMessage({type: 'AD_TABS_GET', host});
+  if (!Array.isArray(result.hosts)) throw new Error('Reklam sekmesi ayarları okunamadı');
+  return result;
+}
+async function renderAdControls() {
+  const host = tab?.url?.startsWith('https://') ? new URL(tab.url).hostname : '';
+  popupAdConfig = await getAdState(host);
+  autoCloseControl.checked = popupAdConfig.enabled;
+  markAdControl.disabled = !host || popupAdConfig.protected;
+  const marked = popupAdConfig.hosts.includes(host);
+  markAdLabel.textContent = popupAdConfig.protected ? 'Bu site bağlantı zincirinde korunuyor' :
+    marked ? 'Bu alan adını engelleme listesinden çıkar' : 'Bu alan adını reklam olarak işaretle';
+  blockedAdList.replaceChildren();
+  if (!popupAdConfig.hosts.length) {
+    const message = document.createElement('p');
+    message.textContent = 'Henüz reklam alan adı işaretlenmedi.';
+    blockedAdList.append(message);
+  }
+  for (const blockedHost of popupAdConfig.hosts) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'action';
+    button.textContent = blockedHost + ' — Kaldır';
+    button.addEventListener('click', async () => {
+      const result = await chrome.runtime.sendMessage({type: 'AD_TABS_MARK', host: blockedHost, block: false});
+      if (!result?.ok) { status.textContent = result?.error || 'Alan adı kaldırılamadı'; return; }
+      await renderAdControls();
+      status.textContent = 'Alan adı engelleme listesinden kaldırıldı.';
+    });
+    blockedAdList.append(button);
+  }
+}
+autoCloseControl.addEventListener('change', async () => {
+  const value = autoCloseControl.checked;
+  try {
+    const result = await chrome.runtime.sendMessage({type: 'AD_TABS_ENABLE', enabled: value});
+    if (!result?.ok) throw new Error(result?.error || 'Ayar kaydedilemedi');
+    status.textContent = value ? 'Reklam sekmesi koruması açıldı. Sadece işaretlediğin alan adları kapatılır.' :
+      'Reklam sekmesi koruması kapatıldı.';
+  } catch (error) { status.textContent = error.message; }
+  await renderAdControls().catch(() => {});
+});
+markAdControl.addEventListener('click', async () => {
+  try {
+    const host = new URL(tab.url).hostname;
+    const result = await chrome.runtime.sendMessage({
+      type: 'AD_TABS_MARK', host, block: !popupAdConfig.hosts.includes(host)
+    });
+    if (!result?.ok) throw new Error(result?.error || 'Alan adı işaretlenemedi');
+    await renderAdControls();
+    status.textContent = 'Ayar kaydedildi. Yalnız PSA işleminin yeni açtığı reklam sekmeleri etkilenir.';
+  } catch (error) { status.textContent = error.message; }
 });
