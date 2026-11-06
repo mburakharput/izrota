@@ -144,3 +144,104 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   })().then(reply, error => reply({ok: false, error: String(error?.message || error)}));
   return true;
 });
+
+
+// Opt-in unwanted popup management. A hostname is blocked only if the user
+// marked it AND the tab was opened from a live PSA redirect chain.
+const POPUP_CANDIDATE_TTL = 2 * 60 * 1000;
+const popupCandidates = new Map();
+const isHostname = value => typeof value === 'string' &&
+  value.length <= 253 && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(value);
+function domainMatchesPattern(host, pattern) {
+  const match = /^https:\/\/([^/]+)\//.exec(pattern);
+  if (!match) return false;
+  const mask = match[1];
+  if (mask.startsWith('*.')) {
+    const base = mask.slice(2);
+    return host === base || host.endsWith('.' + base);
+  }
+  return host === mask;
+}
+async function isRedirectHost(host) {
+  if (host === FINAL_HOST || host === 'psa.rip' || host === 'psa.wf') return true;
+  const fixed = chrome.runtime.getManifest().content_scripts || [];
+  if (fixed.some(entry => entry.js?.includes('assistant.js') &&
+    entry.matches?.some(mask => domainMatchesPattern(host, mask)))) return true;
+  const dynamic = await chrome.scripting.getRegisteredContentScripts();
+  return dynamic.some(entry => entry.js?.includes('assistant.js') &&
+    entry.matches?.some(mask => domainMatchesPattern(host, mask)));
+}
+async function popupConfig() {
+  const stored = await chrome.storage.local.get({autoCloseAdTabs: false, blockedAdHosts: []});
+  return {
+    enabled: stored.autoCloseAdTabs === true,
+    hosts: [...new Set((Array.isArray(stored.blockedAdHosts) ? stored.blockedAdHosts : [])
+      .filter(isHostname))].slice(0, 60)
+  };
+}
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (!['AD_TABS_GET', 'AD_TABS_ENABLE', 'AD_TABS_MARK'].includes(message?.type) ||
+      sender.tab || sender.id !== chrome.runtime.id) return;
+  (async () => {
+    const config = await popupConfig();
+    if (message.type === 'AD_TABS_GET') {
+      const host = typeof message.host === 'string' ? message.host.toLowerCase() : '';
+      return {...config, protected: isHostname(host) ? await isRedirectHost(host) : false};
+    }
+    if (message.type === 'AD_TABS_ENABLE') {
+      if (typeof message.enabled !== 'boolean') return {ok: false, error: 'Geçersiz seçim'};
+      await chrome.storage.local.set({autoCloseAdTabs: message.enabled});
+      return {ok: true};
+    }
+    const host = typeof message.host === 'string' ? message.host.toLowerCase() : '';
+    if (!isHostname(host)) return {ok: false, error: 'Geçersiz alan adı'};
+    if (await isRedirectHost(host)) return {ok: false, error: 'Bağlantı zincirinin desteklenen sitesi engellenemez'};
+    const hosts = new Set(config.hosts);
+    if (message.block === false) hosts.delete(host);
+    else if (message.block === true) {
+      if (hosts.size >= 60 && !hosts.has(host)) return {ok: false, error: '60 alan adı sınırına ulaşıldı'};
+      hosts.add(host);
+    } else return {ok: false, error: 'Geçersiz işlem'};
+    await chrome.storage.local.set({blockedAdHosts: [...hosts]});
+    return {ok: true};
+  })().then(reply, error => reply({ok: false, error: String(error?.message || error)}));
+  return true;
+});
+chrome.tabs.onCreated.addListener(tab => {
+  if (!Number.isInteger(tab.id) || !Number.isInteger(tab.openerTabId)) return;
+  (async () => {
+    const key = 'chain-' + tab.openerTabId;
+    const data = await chrome.storage.session.get(key);
+    const chain = data[key];
+    if (!chain || chain.completed || Date.now() - chain.time > CHAIN_TTL) return;
+    const candidate = {opened: Date.now(), opener: tab.openerTabId};
+    popupCandidates.set(tab.id, candidate);
+    await chrome.storage.session.set({['ad-candidate-' + tab.id]: candidate});
+  })().catch(() => {});
+});
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (typeof changeInfo.url !== 'string') return;
+  (async () => {
+    const url = new URL(changeInfo.url);
+    if (url.protocol !== 'https:' || !isHostname(url.hostname)) return;
+    const candidate = popupCandidates.get(tabId) ||
+      (await chrome.storage.session.get('ad-candidate-' + tabId))['ad-candidate-' + tabId];
+    if (!candidate || Date.now() - candidate.opened > POPUP_CANDIDATE_TTL) return;
+    if (!Number.isInteger(tab.openerTabId) || candidate.opener !== tab.openerTabId) return;
+    const config = await popupConfig();
+    if (!config.enabled || !config.hosts.includes(url.hostname)) return;
+    if (await isRedirectHost(url.hostname)) return;
+    // Recheck identity and live source chain before any destructive tab action.
+    const latest = await chrome.tabs.get(tabId).catch(() => null);
+    if (!latest || latest.openerTabId !== candidate.opener ||
+        !latest.url || new URL(latest.url).hostname !== url.hostname) return;
+    const parent = (await chrome.storage.session.get('chain-' + candidate.opener))
+      ['chain-' + candidate.opener];
+    if (!parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
+    await chrome.tabs.remove(tabId);
+  })().catch(() => {});
+});
+chrome.tabs.onRemoved.addListener(tabId => {
+  popupCandidates.delete(tabId);
+  chrome.storage.session.remove('ad-candidate-' + tabId).catch(() => {});
+});
