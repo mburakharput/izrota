@@ -6,6 +6,7 @@
   let state = 'Sayfa inceleniyor…', navigating = false, completed = false;
   let lastAction = 0, actionCount = 0, started = Date.now(), pendingDestination = null;
   const clicked = new WeakMap();
+  let hairmovaScrolls = 0, lastHairmovaScroll = 0;
   const finalHost = 'get-to.link';
   const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
@@ -98,6 +99,31 @@
       /(?:güvenlik doğrulaması yapılıyor|verify you are human|verifying you are human)/i.test(text) ||
       [...document.querySelectorAll('iframe[src]')].some(element => visible(element) && /challenges\.cloudflare\.com|recaptcha|hcaptcha/.test(element.src));
   }
+  function hairmovaScrollStep() {
+    if (location.hostname !== 'product.hairmova.com') return false;
+    const hint = /scroll down to continue/i.test(document.body?.innerText || '');
+    if (!hint) { hairmovaScrolls = 0; return false; }
+    if (document.visibilityState !== 'visible') {
+      show('Bu site sekme arka plandayken sayacı durdurabilir. Sekmeyi açık tut; İzrota devam adımlarını yönetecek.');
+      return true;
+    }
+    if (Date.now() - lastHairmovaScroll < 1400) return true;
+    if (hairmovaScrolls >= 8) {
+      show('Kaydırma sınırına ulaşıldı. Sonraki aşama açılmadıysa elle kontrol et.');
+      return true;
+    }
+    const root = document.scrollingElement || document.documentElement;
+    const before = root.scrollTop;
+    root.scrollTo({top: Math.min(root.scrollHeight - root.clientHeight, before + Math.max(360, Math.floor(innerHeight * 0.7))), behavior: 'instant'});
+    lastHairmovaScroll = Date.now();
+    if (root.scrollTop === before) {
+      show('Sayfanın sonuna ulaşıldı; sonraki aşama bekleniyor.');
+      return true;
+    }
+    hairmovaScrolls++;
+    show(`Sonraki aşama için sayfa kaydırılıyor… (${hairmovaScrolls}/8)`);
+    return true;
+  }
   function directDestination() {
     const host = location.hostname;
     if (host === 'go2.pics' && location.pathname === '/go2') {
@@ -160,6 +186,7 @@
     if (target && go(target)) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
+    if (hairmovaScrollStep()) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
