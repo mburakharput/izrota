@@ -35,7 +35,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-background-diagnostics1';
+  const assistantBuild = '2.3.8-diagnostics2';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -390,16 +390,27 @@
     tick();
   });
   (async () => {
-    const settings = await chrome.storage.local.get({enabled: true});
-    enabled = settings.enabled;
-    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip'].includes(location.hostname)) {
-      try {
-        const result = await chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer});
-        if (result?.destination) pendingDestination = result.destination;
-      } catch {}
-    }
+    // Do not delay the assistant panel / diagnostic controls behind a service-worker response.
     ready = true;
-    tick();
+    show('Bağlantı yardımcısı başlatılıyor…');
+    document.addEventListener('DOMContentLoaded', () => tick(), {once: true});
     setInterval(tick, 750);
+    try {
+      const settings = await chrome.storage.local.get({enabled: true});
+      enabled = settings.enabled !== false;
+    } catch {
+      enabled = true;
+      show('Ayarlar okunamadı. Bağlantı yardımcısı yerel olarak çalışıyor.');
+    }
+    tick();
+    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip'].includes(location.hostname)) {
+      chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer})
+        .then(result => {
+          if (result?.destination) {
+            pendingDestination = result.destination;
+            tick();
+          }
+        }).catch(() => {});
+    }
   })();
 })();
