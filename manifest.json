@@ -98,7 +98,8 @@
         "https://nytomorrow.com/*",
         "https://clksz.com/*",
         "https://oii.io/*",
-        "https://toolkit.inshorturl.com/*"
+        "https://toolkit.inshorturl.com/*",
+        "https://*.srnky.com/*"
       ],
       "js": [
         "page-bridge.js"
@@ -139,7 +140,8 @@
         "https://nytomorrow.com/*",
         "https://clksz.com/*",
         "https://oii.io/*",
-        "https://toolkit.inshorturl.com/*"
+        "https://toolkit.inshorturl.com/*",
+        "https://*.srnky.com/*"
       ],
       "js": [
         "ui.js",
