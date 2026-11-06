@@ -34,7 +34,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-srnky-diagnostic3';
+  const assistantBuild = '2.3.8-adblock-detection4';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -208,7 +208,7 @@
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
     }
-    statusText.textContent = (['product.hairmova.com', 'srnky.com'].includes(location.hostname) ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
+    statusText.textContent = (['product.hairmova.com', 'srnky.com', 'clksz.com'].includes(location.hostname) ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
     toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
   }
   function go(value, reason) {
@@ -469,14 +469,27 @@
     show('Reklamın Kapatmak düğmesine bir kez tıkla. Bu tıklama yalnız inceleme için yakalanıp engellenecek.');
   }
   function adBlockerWarning() {
-    // Detect a visible, explicit anti-adblock interstitial; do not spoof or dismiss it.
-    const text = (document.body?.innerText || '').slice(0, 15000);
-    if (!/(?:adblocker detected|ad blocker detected|disable your adblocker|disable your ad blocker)/i.test(text)) return false;
-    const visibleAlert = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog, .modal, [class*="modal"], [id*="modal"]')]
-      .some(element => visible(element) && /(?:adblocker detected|ad blocker detected|disable your adblocker|disable your ad blocker)/i.test(element.textContent || ''));
-    if (visibleAlert || location.hostname === 'srnky.com') {
-      show('Reklam engelleyici uyarısı var. Site yönlendirmeyi durdurmuş olabilir. Site izinlerini kontrol edip sayfayı yenile; ardından İzrota devam eder.');
-      return true;
+    // Detect the *visible interstitial*, not merely a matching phrase anywhere
+    // in the article body. Do not click "I've disabled it" or forge site state.
+    const warning = /^(?:adblocker|ad blocker)\s+detected$/i;
+    const controls = /^(?:i(?:'|’)?ve disabled it|reload page|disable adblocker|yeniden yükle)$/i;
+    const headings = [...document.querySelectorAll('h1, h2, h3, h4, [role="heading"], strong, b')]
+      .filter(element => visible(element) &&
+        warning.test((element.textContent || '').replace(/\s+/g, ' ').trim()));
+    for (const heading of headings) {
+      let node = heading;
+      for (let depth = 0; node && depth < 7; depth++, node = node.parentElement) {
+        const rect = node.getBoundingClientRect();
+        if (rect.width < 220 || rect.width > 900 || rect.height < 120 || rect.height > 850) continue;
+        const text = (node.innerText || node.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 3500);
+        if (!/disable your adblocker|disable your ad blocker|adblocker detected/i.test(text)) continue;
+        const buttons = [...node.querySelectorAll('button, [role="button"], a, input[type="button"]')]
+          .filter(element => visible(element) &&
+            controls.test((element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
+        if (!buttons.length) continue;
+        show('Reklam engelleyici uyarısı yönlendirmeyi durduruyor. Bu site için tarayıcı koruma istisnanı kontrol et ve sayfayı yenile. İzrota doğrulamayı senin yerine onaylamayacak.');
+        return true;
+      }
     }
     return false;
   }
@@ -550,10 +563,10 @@
       chrome.runtime.sendMessage({type: 'FINISHED'}).catch(() => {});
       return;
     }
+    if (adBlockerWarning()) return;
     if (pendingDestination && go(pendingDestination)) return;
     const target = directDestination();
     if (target && go(target)) return;
-    if (adBlockerWarning()) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
