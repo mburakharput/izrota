@@ -7,6 +7,7 @@
   let lastAction = 0, actionCount = 0, started = Date.now(), pendingDestination = null;
   const clicked = new WeakMap();
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
+  const assistantBuild = '2.3.8-hairmova-scroll2';
   const finalHost = 'get-to.link';
   const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
@@ -66,7 +67,7 @@
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
     }
-    statusText.textContent = message;
+    statusText.textContent = location.hostname === 'product.hairmova.com' ? `[${assistantBuild}] ${message}` : message;
     toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
   }
   function go(value, reason) {
@@ -101,7 +102,7 @@
   }
   function hairmovaScrollStep() {
     if (location.hostname !== 'product.hairmova.com') return false;
-    const hint = /scroll down to continue/i.test(document.body?.innerText || '');
+    const hint = /scroll\s+down\s+to\s+continue/i.test(document.body?.innerText || '');
     if (!hint) { hairmovaScrolls = 0; return false; }
     if (document.visibilityState !== 'visible') {
       show('Bu site sekme arka plandayken sayacı durdurabilir. Sekmeyi açık tut; İzrota devam adımlarını yönetecek.');
@@ -114,7 +115,8 @@
     }
     const root = document.scrollingElement || document.documentElement;
     const before = root.scrollTop;
-    root.scrollTo({top: Math.min(root.scrollHeight - root.clientHeight, before + Math.max(360, Math.floor(innerHeight * 0.7))), behavior: 'instant'});
+    const next = Math.min(root.scrollHeight - root.clientHeight, before + Math.max(360, Math.floor(innerHeight * 0.7)));
+    window.scrollTo({top: next, behavior: 'instant'});
     lastHairmovaScroll = Date.now();
     if (root.scrollTop === before) {
       show('Sayfanın sonuna ulaşıldı; sonraki aşama bekleniyor.');
@@ -175,6 +177,8 @@
     if (!ready || !document.body) return;
     if (!enabled) { show('Duraklatıldı.'); return; }
     if (navigating || completed) return;
+    // Hairmova's scroll gate must be processed before any generic countdown handling.
+    if (hairmovaScrollStep()) return;
     if (finalLinks()) {
       completed = true;
       show('İndirme bağlantıları hazır. İstediğin sunucuyu seçebilirsin.');
@@ -186,7 +190,6 @@
     if (target && go(target)) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
-    if (hairmovaScrollStep()) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
