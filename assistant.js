@@ -40,7 +40,7 @@
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
   function diagnosticSample(event = 'tick') {
-    if (!diagnostics) return;
+    if (!diagnostics?.running) return;
     const now = performance.now();
     const elapsed = now - diagnostics.started;
     const previous = diagnostics.last;
@@ -142,7 +142,7 @@
       panel.id = 'psa-link-assistant';
       panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
       const root = panel.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
+      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
 
       statusText = root.querySelector('p');
       toggle = root.querySelector('#toggle');
