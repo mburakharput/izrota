@@ -6,8 +6,36 @@
   let state = 'Sayfa inceleniyor…', navigating = false, completed = false;
   let lastAction = 0, actionCount = 0, started = Date.now(), pendingDestination = null;
   const clicked = new WeakMap();
+  // A shortlink may reuse the exact same Continue button over several phases.
+  // Track a stable phase signature and only allow one click per phase.
+  let currentStage = '', stageNumber = 0, lastStageChange = Date.now();
+  let pendingClick = null;
+  function stageSignature() {
+    const text = document.body?.innerText || '';
+    const phase = text.match(/(?:phase|step|aşama)\s*(\d+)\s*(?:of|\/|\u002f|\/|-)\s*(\d+)/i);
+    const progress = document.querySelector('[aria-valuenow][aria-valuemax]');
+    const progressValue = progress ? progress.getAttribute('aria-valuenow') + '/' + progress.getAttribute('aria-valuemax') : '';
+    const challenge = /(?:verify you are human|captcha|robot doğrulama)/i.test(text);
+    const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
+      .map(e => normalize(e.textContent || '')).filter(Boolean).slice(0, 3).join('|').slice(0, 160);
+    const active = [...document.querySelectorAll('button, a[href], input[type="submit"], input[type="button"], [role="button"]')]
+      .filter(el => usable(el)).map(el => normalize(el.textContent || el.value || ''))
+      .filter(label => /^(?:continue|next|next step|get link|go to link|devam(?: et)?)$/.test(label)).slice(0, 5);
+    return [location.href, phase ? phase[0].toLowerCase() : '', progressValue, challenge ? 'challenge' : '',
+      heading, active.join('|')].join('::');
+  }
+  function advanceStage() {
+    const signature = stageSignature();
+    if (signature && signature !== currentStage) {
+      currentStage = signature;
+      stageNumber++;
+      lastStageChange = Date.now();
+      pendingClick = null;
+      hairmovaScrolls = 0;
+    }
+  }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-scroll3';
+  const assistantBuild = '2.3.8-multi-stage1';
   const finalHost = 'get-to.link';
   const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
@@ -194,8 +222,12 @@
   function click(element) {
     const signature = normalize(element.textContent || element.value || '') + '|' + (element.getAttribute('href') || '');
     const previous = clicked.get(element);
-    if (previous?.signature === signature) {
-      show('Düğmeye basıldı; sayfanın yanıtı bekleniyor. Gerekirse elle devam edebilirsin.');
+    if (previous?.signature === signature && previous?.stage === currentStage) {
+      show('Bu aşamadaki düğmeye basıldı; yeni aşama bekleniyor.');
+      return;
+    }
+    if (pendingClick && pendingClick.stage === currentStage) {
+      show('Önceki tıklamanın sonucu bekleniyor; tekrar tıklanmıyor.');
       return;
     }
     if (actionCount >= 30 || Date.now() - started > 20 * 60 * 1000) {
@@ -204,8 +236,9 @@
     }
     actionCount++;
     lastAction = Date.now();
-    clicked.set(element, {signature});
-    show(`Devam ediliyor… (${actionCount}. adım)`);
+    clicked.set(element, {signature, stage: currentStage});
+    pendingClick = {stage: currentStage, time: Date.now()};
+    show(`Devam ediliyor… (aşama ${stageNumber}, işlem ${actionCount})`);
     // Same-tab navigation avoids ordinary target=_blank links. No popup permissions are requested.
     if (element.tagName === 'A' && element.target === '_blank') element.target = '_self';
     element.click();
@@ -214,6 +247,7 @@
     if (!ready || !document.body) return;
     if (!enabled) { show('Duraklatıldı.'); return; }
     if (navigating || completed) return;
+    advanceStage();
     // Hairmova's scroll gate must be processed before any generic countdown handling.
     if (hairmovaScrollStep()) return;
     if (finalLinks()) {
@@ -239,6 +273,8 @@
     }
     const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"], [name="g-recaptcha-response"], [name="h-captcha-response"]')];
     const verified = tokens.some(element => element.value?.trim());
+    // If a button is genuinely disabled and later re-enabled, the same node may start a new phase.
+    // A pending click remains locked until the page's stage signature changes.
     // Some sites reuse one button for several countdowns. A newly disabled button
     // belongs to a new stage and can be clicked again after it becomes available.
     for (const element of document.querySelectorAll('button, a, input[type="submit"], input[type="button"], [role="button"]')) {
