@@ -14,13 +14,11 @@
   function stageSignature() {
     const text = document.body?.innerText || '';
     const phase = text.match(/(?:phase|step|aşama)\s*(\d+)\s*(?:of|\/|\u002f|\/|-)\s*(\d+)/i);
-    const progress = document.querySelector('[aria-valuenow][aria-valuemax]');
-    const progressValue = progress ? progress.getAttribute('aria-valuenow') + '/' + progress.getAttribute('aria-valuemax') : '';
     const challenge = /(?:verify you are human|captcha|robot doğrulama)/i.test(text);
     const heading = [...document.querySelectorAll('h1,h2,h3,[role="heading"]')]
       .map(e => normalize(e.textContent || '')).filter(Boolean).slice(0, 3).join('|').slice(0, 160);
     // A button becoming enabled is not a new redirect stage.
-    return [location.href, phase ? phase[0].toLowerCase() : '', progressValue,
+    return [location.href, phase ? phase[0].toLowerCase() : '',
       challenge ? 'challenge' : '', heading].join('::');
   }
   function advanceStage() {
