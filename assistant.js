@@ -1,5 +1,5 @@
 (() => {
-  if (location.hostname === 'psa.wf' && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
+  if (['psa.wf', 'psa.rip'].includes(location.hostname) && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
   if (globalThis.__psaAssistantV1) return;
   globalThis.__psaAssistantV1 = true;
   let enabled = false, ready = false, panel, statusText, toggle, hidden = false;
@@ -157,7 +157,7 @@
     if (target && go(target)) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
-    if (location.hostname === 'psa.wf' && location.pathname.startsWith('/goto/')) {
+    if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
         clicked.set(form, {signature: 'submitted'});
@@ -207,7 +207,7 @@
   (async () => {
     const settings = await chrome.storage.local.get({enabled: true});
     enabled = settings.enabled;
-    if (enabled && location.hostname !== finalHost && !(location.hostname === 'psa.wf')) {
+    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip'].includes(location.hostname)) {
       try {
         const result = await chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer});
         if (result?.destination) pendingDestination = result.destination;
