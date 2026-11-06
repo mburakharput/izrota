@@ -92,7 +92,12 @@
         "https://*.technons.com/*",
         "https://*.biovetro.net/*",
         "https://*.dailyjobposting.xyz/*",
-        "https://product.hairmova.com/*"
+        "https://product.hairmova.com/*",
+        "https://ai.jobars2.com/*",
+        "https://nytomorrow.com/*",
+        "https://clksz.com/*",
+        "https://oii.io/*",
+        "https://toolkit.inshorturl.com/*"
       ],
       "js": [
         "page-bridge.js"
@@ -128,7 +133,12 @@
         "https://*.technons.com/*",
         "https://*.biovetro.net/*",
         "https://*.dailyjobposting.xyz/*",
-        "https://product.hairmova.com/*"
+        "https://product.hairmova.com/*",
+        "https://ai.jobars2.com/*",
+        "https://nytomorrow.com/*",
+        "https://clksz.com/*",
+        "https://oii.io/*",
+        "https://toolkit.inshorturl.com/*"
       ],
       "js": [
         "ui.js",
