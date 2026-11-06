@@ -34,7 +34,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-chain1';
+  const assistantBuild = '2.3.8-srnky-overlay2';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -197,7 +197,7 @@
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
     }
-    statusText.textContent = (location.hostname === 'product.hairmova.com' ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
+    statusText.textContent = (['product.hairmova.com', 'srnky.com'].includes(location.hostname) ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
     toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
   }
   function go(value, reason) {
@@ -283,35 +283,87 @@
     return true;
   }
   let srnkyAdDismissals = 0, lastSrnkyAdDismissal = 0;
+  function srnkyAdRoots() {
+    const roots = [document];
+    const seen = new Set(roots);
+    // Only accessible frames/open shadow roots. Never inject into unknown origins.
+    for (let i = 0; i < roots.length && roots.length < 80; i++) {
+      const root = roots[i];
+      try {
+        for (const element of root.querySelectorAll('*')) {
+          if (element.shadowRoot && !seen.has(element.shadowRoot)) {
+            seen.add(element.shadowRoot);
+            roots.push(element.shadowRoot);
+          }
+          if (element.tagName === 'IFRAME') {
+            try {
+              const frame = element.contentDocument;
+              if (frame?.body && !seen.has(frame)) {
+                seen.add(frame);
+                roots.push(frame);
+              }
+            } catch { /* cross-origin iframe: no access */ }
+          }
+        }
+      } catch { /* detached frame: ignored */ }
+    }
+    return roots;
+  }
+  function isSrnkyPromo(text) {
+    return /get premium vpn/i.test(text) && /unlock the web without limits/i.test(text);
+  }
   function dismissSrnkyAdOverlay() {
-    // The observed "hola" VPN promotion is a page overlay, not a browser tab.
-    // Only dismiss the exact promo variant with its explicit close action.
-    if (location.hostname !== 'srnky.com' || document.visibilityState !== 'visible') return false;
-    if (srnkyAdDismissals >= 3 || Date.now() - lastSrnkyAdDismissal < 1800) return false;
-    const closes = [...document.querySelectorAll('button, [role="button"], input[type="button"]')]
-      .filter(element => usable(element) &&
-        /^(?:kapatmak|kapat|close)$/i.test((element.textContent || element.value || '').trim()));
-    const matches = closes.filter(button => {
-      let parent = button.parentElement;
-      for (let depth = 0; parent && depth < 6; depth++, parent = parent.parentElement) {
-        const text = (parent.innerText || '').replace(/\s+/g, ' ').trim();
-        if (text.length > 500) break;
-        const rect = parent.getBoundingClientRect();
-        const hasAdLabel = /(?:get premium vpn|unlock the web without limits)/i.test(text);
-        const hasAlternative = /(?:^|\s)(?:devam|continue)(?:\s|$)/i.test(text);
-        if (rect.width >= 180 && rect.width <= 620 &&
-            rect.height >= 70 && rect.height <= 460 &&
-            hasAdLabel && hasAlternative) return true;
+    if (location.hostname !== 'srnky.com') return false;
+    const roots = srnkyAdRoots();
+    const candidates = [];
+    let promoVisible = false;
+    for (const root of roots) {
+      let buttons = [];
+      try {
+        buttons = [...root.querySelectorAll('button, [role="button"], input[type="button"]')];
+      } catch { continue; }
+      for (const button of buttons) {
+        if (!visible(button)) continue;
+        const label = normalize(button.textContent || button.value || '');
+        if (!/^(?:kapatmak|kapat|close)$/.test(label)) continue;
+        let parent = button.parentElement;
+        for (let depth = 0; parent && depth < 8; depth++, parent = parent.parentElement) {
+          const text = (parent.innerText || parent.textContent || '').replace(/\s+/g, ' ').trim();
+          if (text.length > 700) break;
+          const rect = parent.getBoundingClientRect();
+          if (isSrnkyPromo(text) && /(?:^|\s)(?:devam|continue)(?:\s|$)/i.test(text) &&
+              rect.width >= 180 && rect.width <= 680 &&
+              rect.height >= 70 && rect.height <= 500) {
+            candidates.push(button);
+            promoVisible = true;
+            break;
+          }
+        }
       }
-      return false;
-    });
-    if (matches.length !== 1) return false;
-    const button = matches[0];
-    srnkyAdDismissals++;
-    lastSrnkyAdDismissal = Date.now();
-    show('Sayfanın üzerindeki VPN reklamı kapatılıyor; gerçek yönlendirme korunuyor.');
-    button.click();
-    return true;
+      // An inline advertisement with no accessible close button should block
+      // unrelated automatic Continue clicks behind the advert.
+      if (root !== document) {
+        const body = root.body || root.host;
+        if (body && visible(body) && isSrnkyPromo((body.innerText || body.textContent || '').slice(0, 1800))) {
+          promoVisible = true;
+        }
+      }
+    }
+    const mainText = (document.body?.innerText || '').slice(0, 15000);
+    if (isSrnkyPromo(mainText)) promoVisible = true;
+    if (candidates.length === 1 && document.visibilityState === 'visible' &&
+        srnkyAdDismissals < 3 && Date.now() - lastSrnkyAdDismissal >= 1800) {
+      srnkyAdDismissals++;
+      lastSrnkyAdDismissal = Date.now();
+      show('VPN reklamının Kapatmak düğmesine basılıyor.');
+      candidates[0].click();
+      return true;
+    }
+    if (promoVisible) {
+      show('VPN reklamı açık; kapatma düğmesi henüz bulunamadı. Reklamın arkasındaki Devam düğmesine basılmıyor.');
+      return true;
+    }
+    return false;
   }
   function adBlockerWarning() {
     // Detect a visible, explicit anti-adblock interstitial; do not spoof or dismiss it.
