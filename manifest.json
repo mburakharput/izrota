@@ -80,7 +80,18 @@
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
-        "https://*.jobzhub.store/*"
+        "https://*.jobzhub.store/*",
+        "https://*.starkroboticsfrc.com/*",
+        "https://*.shrinkme.click/*",
+        "https://*.themezon.net/*",
+        "https://*.shrtslug.biz/*",
+        "https://*.digiztechno.com/*",
+        "https://*.tournguide.com/*",
+        "https://*.yrtourguide.com/*",
+        "https://*.techmize.net/*",
+        "https://*.technons.com/*",
+        "https://*.biovetro.net/*",
+        "https://*.dailyjobposting.xyz/*"
       ],
       "js": [
         "page-bridge.js"
@@ -104,7 +115,18 @@
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
-        "https://*.jobzhub.store/*"
+        "https://*.jobzhub.store/*",
+        "https://*.starkroboticsfrc.com/*",
+        "https://*.shrinkme.click/*",
+        "https://*.themezon.net/*",
+        "https://*.shrtslug.biz/*",
+        "https://*.digiztechno.com/*",
+        "https://*.tournguide.com/*",
+        "https://*.yrtourguide.com/*",
+        "https://*.techmize.net/*",
+        "https://*.technons.com/*",
+        "https://*.biovetro.net/*",
+        "https://*.dailyjobposting.xyz/*"
       ],
       "js": [
         "ui.js",
