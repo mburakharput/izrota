@@ -58,3 +58,30 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   return true;
 });
 chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove(`chain-${id}`));
+
+// User-invoked split view: keep the redirect page visible while working in another browser pane.
+// Chrome 155+; unsupported browsers report a clear error, with no tab or permission side effects.
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type !== 'SPLIT_WORK' || !sender.tab || sender.frameId !== 0) return;
+  (async () => {
+    if (typeof chrome.tabs.create !== 'function') throw new Error('Sekme oluşturma desteklenmiyor.');
+    if (typeof chrome.tabs.createSplit !== 'function') throw new Error('Bu tarayıcı sürümü bölünmüş görünüm API’sini desteklemiyor.');
+    const source = sender.tab;
+    if (!source.id || typeof source.windowId !== 'number') throw new Error('Reklam sekmesi bulunamadı.');
+    const pane = await chrome.tabs.create({
+      url: 'chrome://newtab/',
+      windowId: source.windowId,
+      index: source.index + 1,
+      active: false
+    });
+    try {
+      await chrome.tabs.createSplit([source.id, pane.id]);
+      await chrome.tabs.update(pane.id, {active: true});
+      return {ok: true};
+    } catch (error) {
+      await chrome.tabs.remove(pane.id).catch(() => {});
+      throw error;
+    }
+  })().then(reply, error => reply({ok: false, error: String(error?.message || error)}));
+  return true;
+});
