@@ -40,7 +40,7 @@
     if (!['FINDER_SEARCH', 'FINDER_POST', 'FINDER_TORRENTS'].includes(message?.type) || sender.frameId !== 0 || !sender.tab) return;
     (async () => {
       const origin = new URL(sender.url);
-      if (origin.protocol !== 'https:' || origin.hostname !== 'psa.wf' || !PsaFinderCore.supportedPath(origin.pathname)) throw new Error('Arama yalnızca PSA film / dizi sayfasında çalışır.');
+      if (origin.protocol !== 'https:' || !['psa.wf', 'psa.rip'].includes(origin.hostname) || !PsaFinderCore.supportedPath(origin.pathname)) throw new Error('Arama yalnızca PSA film / dizi sayfasında çalışır.');
       const {enabled = true} = await chrome.storage.local.get('enabled');
       if (!enabled) throw new Error('Asistan duraklatılmış.');
       const wanted = PsaFinderCore.parse(message.release);
