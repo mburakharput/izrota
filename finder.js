@@ -1,5 +1,5 @@
 (() => {
-  if (globalThis.__psaFinderV1 || location.hostname !== 'psa.wf' || !PsaFinderCore.supportedPath(location.pathname)) return;
+  if (globalThis.__psaFinderV1 || !['psa.wf', 'psa.rip'].includes(location.hostname) || !PsaFinderCore.supportedPath(location.pathname)) return;
   globalThis.__psaFinderV1 = true;
   const core = PsaFinderCore, cards = new Map(), byLink = new WeakMap();
   let enabled = true, autoScan = true, scanTimer, counter = 0;
