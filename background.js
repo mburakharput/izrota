@@ -217,12 +217,13 @@ chrome.tabs.onCreated.addListener(tab => {
     const candidate = {opened: Date.now(), opener: tab.openerTabId};
     popupCandidates.set(tab.id, candidate);
     await chrome.storage.session.set({['ad-candidate-' + tab.id]: candidate});
+    // The initial URL update can race with onCreated. Inspect the current URL too.
+    const latest = await chrome.tabs.get(tab.id).catch(() => null);
+    if (latest?.url) await inspectAdPopup(tab.id, latest.url, latest);
   })().catch(() => {});
 });
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (typeof changeInfo.url !== 'string') return;
-  (async () => {
-    const url = new URL(changeInfo.url);
+async function inspectAdPopup(tabId, targetUrl, tab) {
+    const url = new URL(targetUrl);
     if (url.protocol !== 'https:' || !isHostname(url.hostname)) return;
     const candidate = popupCandidates.get(tabId) ||
       (await chrome.storage.session.get('ad-candidate-' + tabId))['ad-candidate-' + tabId];
@@ -239,7 +240,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       ['chain-' + candidate.opener];
     if (!parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
     await chrome.tabs.remove(tabId);
-  })().catch(() => {});
+}
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (typeof changeInfo.url === 'string')
+    inspectAdPopup(tabId, changeInfo.url, tab).catch(() => {});
 });
 chrome.tabs.onRemoved.addListener(tabId => {
   popupCandidates.delete(tabId);
