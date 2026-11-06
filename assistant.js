@@ -7,7 +7,10 @@
   let lastAction = 0, actionCount = 0, started = Date.now(), pendingDestination = null;
   const clicked = new WeakMap();
   const finalHost = 'get-to.link';
-  const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com'];
+  const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
+    'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
+    'digiztechno.com', 'tournguide.com', 'yrtourguide.com', 'techmize.net',
+    'technons.com', 'biovetro.net', 'dailyjobposting.xyz'];
   const downloadHosts = ['send.now', 'hexload.com', 'usersdrive.com', 'fileserve.com', 'katfile.co', 'katfile.com', 'clickupload.click', 'ddownload.com', 'fast-down.com', 'mdiaload.com', 'mega.nz', 'vikingfile.com', 'gofile.io', 'megaup.net', 'nitroflare.com'];
   const belongs = (host, base) => host === base || host.endsWith('.' + base);
   const isShort = () => shortHosts.some(host => belongs(location.hostname, host));
