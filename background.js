@@ -67,11 +67,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       // A new link in the same tab must not inherit an abandoned link's destination.
       const originReferrer = referrer && new URL(referrer).pathname === '/' &&
         chain?.sources.some(entry => new URL(entry).origin === new URL(referrer).origin);
-      const related = chain && (chain.sources.includes(source) || chain.sources.includes(referrer) || originReferrer);
+      const related = chain && (chain.inherited === true || chain.sources.includes(source) || chain.sources.includes(referrer) || originReferrer);
       const reused = related && Date.now() - chain.time < CHAIN_TTL;
       const current = reused ? chain : {sources: [], events: [], time: Date.now()};
       if (!current.sources.includes(source)) current.sources.push(source);
       current.sources = current.sources.slice(-12);
+      current.inherited = false;
       current.time = Date.now();
       appendChainEvent(current, new URL(source).hostname, 'visit');
       await chrome.storage.session.set({[tabKey]: current});
@@ -109,7 +110,7 @@ chrome.tabs.onCreated.addListener(tab => {
     const parent = stored[parentKey];
     if (stored[childKey] || !parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
     await chrome.storage.session.set({
-      [childKey]: {...parent, sources: [...parent.sources], events: [...(parent.events || [])], time: Date.now()}
+      [childKey]: {...parent, inherited: true, sources: [...parent.sources], events: [...(parent.events || [])], time: Date.now()}
     });
   })().catch(() => {});
 });
