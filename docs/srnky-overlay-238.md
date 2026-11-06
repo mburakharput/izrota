@@ -23,3 +23,11 @@ Kullanıcı `srnky.com` için reklam engelleyici istisnası ekledikten sonra "Ad
 - [x] Sekme gizliyken tıklanmadı
 - [x] "Devam" düğmesine tıklanmadı
 - [ ] Chrome/Edge gerçek `srnky.com` reklam ekranında doğrulama
+
+## İkinci kullanıcı testi sonrası düzeltme
+- Kullanıcının ikinci ekran görüntüsünde İzrota paneli açıkken VPN reklamı kapanmadı; panel "Bu aşamadaki düğmeye basıldı; yeni aşama bekleniyor" diyordu. Önceki yardımcı üst sayfadaki düğmeyi bulamadığı için alttaki Continue ile karışma riski vardı.
+- Yeniden düzenlenen algılayıcı, erişilebilir aynı-köken iframe'leri ve açık Shadow DOM köklerini tarar, yalnızca küçük VPN reklamındaki `Kapatmak` düğmesini seçer.
+- Reklam görünüyorsa ancak güvenle kapatma düğmesi saptanamıyorsa o adımda alttaki normal Continue otomasyonu durdurulur.
+- Kapalı Shadow DOM veya çapraz köken iframe için otomatik kapatma garantisi yoktur. Yeni izin veya erişim kontrolü aşma eklenmedi.
+- Deneme işareti: `2.3.8-srnky-overlay2`. Ekrandaki İzrota panelinde bu metin görülmüyorsa eski kod yüklüdür.
+- Statik JS sözdizimi ve izole ana belge / iframe / açık Shadow DOM testleri başarılı. Gerçek Chrome/Edge doğrulaması bekleniyor.
