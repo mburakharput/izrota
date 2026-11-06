@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  if (!['psa.wf', 'psa.rip'].includes(location.hostname) || globalThis.__izrotaCatalogLinks) return;
+  if (globalThis.__izrotaCatalogLinks) return;
   globalThis.__izrotaCatalogLinks = true;
   const allowed = /^\/(?:movie|movies|tv-show)\/[^/]+\/?$/i;
   const tmdbCache = new Map();
