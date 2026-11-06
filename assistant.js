@@ -282,6 +282,18 @@
     show(`Sonraki aşamaya hızlı kaydırılıyor… (${hairmovaScrolls}/16)`);
     return true;
   }
+  function adBlockerWarning() {
+    // Detect a visible, explicit anti-adblock interstitial; do not spoof or dismiss it.
+    const text = (document.body?.innerText || '').slice(0, 15000);
+    if (!/(?:adblocker detected|ad blocker detected|disable your adblocker|disable your ad blocker)/i.test(text)) return false;
+    const visibleAlert = [...document.querySelectorAll('[role="dialog"], [aria-modal="true"], dialog, .modal, [class*="modal"], [id*="modal"]')]
+      .some(element => visible(element) && /(?:adblocker detected|ad blocker detected|disable your adblocker|disable your ad blocker)/i.test(element.textContent || ''));
+    if (visibleAlert || location.hostname === 'srnky.com') {
+      show('Reklam engelleyici uyarısı var. Site yönlendirmeyi durdurmuş olabilir. Site izinlerini kontrol edip sayfayı yenile; ardından İzrota devam eder.');
+      return true;
+    }
+    return false;
+  }
   function directDestination() {
     const host = location.hostname;
     if (host === 'go2.pics' && location.pathname === '/go2') {
@@ -350,6 +362,7 @@
     if (pendingDestination && go(pendingDestination)) return;
     const target = directDestination();
     if (target && go(target)) return;
+    if (adBlockerWarning()) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
