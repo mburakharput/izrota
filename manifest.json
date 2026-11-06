@@ -91,7 +91,8 @@
         "https://*.techmize.net/*",
         "https://*.technons.com/*",
         "https://*.biovetro.net/*",
-        "https://*.dailyjobposting.xyz/*"
+        "https://*.dailyjobposting.xyz/*",
+        "https://product.hairmova.com/*"
       ],
       "js": [
         "page-bridge.js"
@@ -126,7 +127,8 @@
         "https://*.techmize.net/*",
         "https://*.technons.com/*",
         "https://*.biovetro.net/*",
-        "https://*.dailyjobposting.xyz/*"
+        "https://*.dailyjobposting.xyz/*",
+        "https://product.hairmova.com/*"
       ],
       "js": [
         "ui.js",
