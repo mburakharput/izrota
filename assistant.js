@@ -35,7 +35,62 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-multi-stage1';
+  const assistantBuild = '2.3.8-background-diagnostics1';
+  // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
+  let diagnostics = null;
+  const maxDiagnosticSamples = 180;
+  function diagnosticSample(event = 'tick') {
+    if (!diagnostics) return;
+    const now = performance.now();
+    const elapsed = now - diagnostics.started;
+    const previous = diagnostics.last;
+    const stage = (document.body?.innerText || '').match(/(?:phase|step|aşama)\s*(\d+)\s*(?:of|\/)\s*(\d+)/i);
+    const record = {
+      t: Math.round(elapsed),
+      event,
+      visibility: document.visibilityState,
+      focus: document.hasFocus(),
+      gap: Math.round(now - previous),
+      phase: stage ? stage[1] + '/' + stage[2] : null
+    };
+    diagnostics.samples.push(record);
+    diagnostics.last = now;
+    if (diagnostics.samples.length >= maxDiagnosticSamples || elapsed >= 180000) {
+      diagnostics.running = false;
+      clearInterval(diagnostics.timer);
+      diagnostics.timer = null;
+      const control = panel?.shadowRoot?.querySelector('#diagnose');
+      if (control) control.textContent = 'Tanılamayı başlat';
+      show('Tanılama tamamlandı. Raporu kopyala düğmesine bas.');
+    }
+  }
+  function startDiagnostics() {
+    if (diagnostics?.running) {
+      clearInterval(diagnostics.timer);
+      diagnostics.running = false;
+      diagnostics.timer = null;
+      show('Tanılama durduruldu. Raporu kopyalayabilirsin.');
+      return;
+    }
+    diagnostics = {started: performance.now(), last: performance.now(), samples: [], running: true, timer: null};
+    diagnostics.timer = setInterval(() => diagnosticSample('tick'), 1000);
+    diagnosticSample('start');
+    show('Tanılama çalışıyor: sekme ve pencere değişimlerini ölçüyor (en fazla 3 dakika).');
+  }
+  function diagnosticsReport() {
+    if (!diagnostics) return 'Henüz tanılama başlatılmadı.';
+    const list = diagnostics.samples;
+    const ticks = list.filter(item => item.event === 'tick');
+    const maxGap = ticks.reduce((max, item) => Math.max(max, item.gap), 0);
+    const gapOver2s = ticks.filter(item => item.gap > 2000).length;
+    return ['İzrota 2.3.8 — Arka Plan Tanılama', 'Alan adı: ' + location.hostname,
+      'Örnek: ' + list.length, 'Maksimum tick gecikmesi (ms): ' + maxGap,
+      '2 saniyeyi aşan tick sayısı: ' + gapOver2s,
+      'Not: Gerçek site sayacının durumu bu raporda otomatik ölçülmez.',
+      'Kayıt biçimi: t(ms), olay, görünürlük, odak, gecikme(ms), aşama',
+      ...list.map(x => [x.t,x.event,x.visibility,x.focus,x.gap,x.phase || '-'].join(' | '))
+    ].join('\n');
+  }
   const finalHost = 'get-to.link';
   const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
@@ -87,7 +142,7 @@
       panel.id = 'psa-link-assistant';
       panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
       const root = panel.attachShadow({mode: 'open'});
-      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="hide" type="button">Gizle</button></div></section>`;
+      root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
 
       statusText = root.querySelector('p');
       toggle = root.querySelector('#toggle');
@@ -102,6 +157,26 @@
         } catch {
           show('Yan yana görünüm açılamadı. Tarayıcının Bölünmüş görünüm seçeneğini deneyebilirsin.');
         } finally { button.disabled = false; }
+      });
+      root.querySelector('#diagnose').addEventListener('click', () => {
+        startDiagnostics();
+        root.querySelector('#diagnose').textContent = diagnostics?.running ? 'Tanılamayı durdur' : 'Tanılamayı başlat';
+      });
+      root.querySelector('#copy-diagnostics').addEventListener('click', async () => {
+        const report = diagnosticsReport();
+        try {
+          await navigator.clipboard.writeText(report);
+          show('Tanılama raporu panoya kopyalandı. İstersen sohbetimize yapıştırabilirsin.');
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = report;
+          field.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+          document.body.appendChild(field);
+          field.select();
+          const copied = document.execCommand('copy');
+          field.remove();
+          show(copied ? 'Tanılama raporu panoya kopyalandı.' : 'Kopyalama engellendi; tarayıcı izinlerini kontrol et.');
+        }
       });
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
@@ -297,6 +372,9 @@
       show('Hedef bağlantı veya desteklenen devam düğmesi bekleniyor. Gerekirse bu adımı elle geç.');
     }
   }
+  window.addEventListener('focus', () => diagnosticSample('focus'));
+  window.addEventListener('blur', () => diagnosticSample('blur'));
+  document.addEventListener('visibilitychange', () => diagnosticSample('visibilitychange'));
   window.addEventListener('message', event => {
     if (event.source !== window || event.origin !== location.origin || event.data?.type !== 'PSA_LINK_RESPONSE_V1') return;
     if (safeUrl(event.data.url)) { pendingDestination = event.data.url; tick(); }
