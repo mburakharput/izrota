@@ -6,6 +6,25 @@ chrome.runtime.onInstalled.addListener(async () => {
 });
 const FINAL_HOST = 'get-to.link';
 const TTL = 7 * 24 * 60 * 60 * 1000;
+const CHAIN_TTL = 20 * 60 * 1000;
+const MAX_CHAIN_EVENTS = 48;
+const stageName = value => (Number.isInteger(value) && value >= 0 && value <= 300 ? value : null);
+function appendChainEvent(chain, host, kind, stage = null) {
+  if (!chain.events) chain.events = [];
+  const event = {host, kind, stage, at: Date.now()};
+  const previous = chain.events[chain.events.length - 1];
+  if (previous?.host === host && previous?.kind === kind && previous?.stage === stage) return;
+  chain.events.push(event);
+  chain.events = chain.events.slice(-MAX_CHAIN_EVENTS);
+}
+function chainReport(chain) {
+  if (!chain || !Array.isArray(chain.events)) return {events: [], active: false};
+  return {
+    active: !chain.completed && Date.now() - chain.time < CHAIN_TTL,
+    completed: !!chain.completed,
+    events: chain.events.map(e => ({host: e.host, kind: e.kind, stage: e.stage, at: e.at}))
+  };
+}
 function canonical(value) {
   const url = new URL(value);
   if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Geçersiz adres');
@@ -15,10 +34,24 @@ function canonical(value) {
 }
 let queue = Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (!['VISIT', 'FINISHED'].includes(message.type) || !sender.tab || sender.frameId !== 0) return;
+  if (!['VISIT', 'FINISHED', 'CHAIN_STAGE', 'CHAIN_REPORT'].includes(message.type) || !sender.tab || sender.frameId !== 0) return;
   queue = queue.catch(() => {}).then(async () => {
     const source = canonical(sender.url);
     const tabKey = `chain-${sender.tab.id}`;
+    if (message.type === 'CHAIN_REPORT') {
+      const stored = await chrome.storage.session.get([tabKey, `last-${tabKey}`]);
+      return chainReport(stored[tabKey] || stored[`last-${tabKey}`]);
+    }
+    if (message.type === 'CHAIN_STAGE') {
+      const stored = await chrome.storage.session.get(tabKey);
+      const chain = stored[tabKey];
+      if (!chain || Date.now() - chain.time > CHAIN_TTL || chain.completed) return {};
+      const host = new URL(source).hostname;
+      appendChainEvent(chain, host, 'phase', stageName(message.stage));
+      chain.time = Date.now();
+      await chrome.storage.session.set({[tabKey]: chain});
+      return {hops: chain.events.filter(e => e.kind === 'visit').length};
+    }
     const settings = await chrome.storage.local.get({enabled: true, cache: {}});
     if (!settings.enabled) return {};
     if (message.type === 'VISIT') {
@@ -35,15 +68,22 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       const originReferrer = referrer && new URL(referrer).pathname === '/' &&
         chain?.sources.some(entry => new URL(entry).origin === new URL(referrer).origin);
       const related = chain && (chain.sources.includes(source) || chain.sources.includes(referrer) || originReferrer);
-      const sources = related && Date.now() - chain.time < 15 * 60 * 1000 ? chain.sources : [];
-      if (!sources.includes(source)) sources.push(source);
-      await chrome.storage.session.set({[tabKey]: {sources: sources.slice(-12), time: Date.now()}});
-      return {};
+      const reused = related && Date.now() - chain.time < CHAIN_TTL;
+      const current = reused ? chain : {sources: [], events: [], time: Date.now()};
+      if (!current.sources.includes(source)) current.sources.push(source);
+      current.sources = current.sources.slice(-12);
+      current.time = Date.now();
+      appendChainEvent(current, new URL(source).hostname, 'visit');
+      await chrome.storage.session.set({[tabKey]: current});
+      return {hops: current.events.filter(e => e.kind === 'visit').length};
     }
     if (new URL(source).hostname !== FINAL_HOST) return {};
     const stored = await chrome.storage.session.get(tabKey);
     const chain = stored[tabKey];
-    if (!chain || Date.now() - chain.time > 15 * 60 * 1000) return {};
+    if (!chain || Date.now() - chain.time > CHAIN_TTL) return {};
+    appendChainEvent(chain, new URL(source).hostname, 'completed');
+    chain.completed = true;
+    chain.time = Date.now();
     for (const entry of chain.sources) {
       if (entry !== source) settings.cache[entry] = {destination: sender.url, time: Date.now()};
     }
@@ -51,13 +91,31 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
       .filter(([, value]) => Date.now() - value.time < TTL)
       .sort((a, b) => b[1].time - a[1].time).slice(0, 200));
     await chrome.storage.local.set({cache});
+    await chrome.storage.session.set({[`last-${tabKey}`]: chain});
     await chrome.storage.session.remove(tabKey);
-    return {};
+    return {completed: true};
   });
   queue.then(reply, () => reply({}));
   return true;
 });
-chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove(`chain-${id}`));
+// Transfer an active PSA redirect chain when a supported redirect opens a child tab.
+// No global active-tab heuristic: unrelated tabs must never inherit another chain.
+chrome.tabs.onCreated.addListener(tab => {
+  if (!Number.isInteger(tab.openerTabId) || !Number.isInteger(tab.id)) return;
+  (async () => {
+    const parentKey = `chain-${tab.openerTabId}`;
+    const childKey = `chain-${tab.id}`;
+    const stored = await chrome.storage.session.get([parentKey, childKey]);
+    const parent = stored[parentKey];
+    if (stored[childKey] || !parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
+    await chrome.storage.session.set({
+      [childKey]: {...parent, sources: [...parent.sources], events: [...(parent.events || [])], time: Date.now()}
+    });
+  })().catch(() => {});
+});
+chrome.tabs.onRemoved.addListener(id =>
+  chrome.storage.session.remove([`chain-${id}`, `last-chain-${id}`])
+);
 
 // User-invoked split view: keep the redirect page visible while working in another browser pane.
 // Chrome 155+; unsupported browsers report a clear error, with no tab or permission side effects.
