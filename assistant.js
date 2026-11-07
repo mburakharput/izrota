@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-cycle9';
+  const assistantBuild = '2.3.8-hairmova-adgate10';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -258,6 +258,21 @@
   let hairmovaScrollRun = null;
   function hairmovaScrollStep() {
     if (!['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname)) return false;
+    // Some later Hairmova phases require a real advertising visit in a new
+    // tab. Do not open/click the ad automatically or pretend the visit occurred.
+    // Keep monitoring; when the site's prompt disappears, resume normal steps.
+    const adVisitPrompt = [...document.querySelectorAll('div, p, span, strong, small, h2, h3, h4')]
+      .filter(el => visible(el))
+      .map(el => (el.innerText || '').replace(/\s+/g, ' ').trim())
+      .find(text => text.length > 10 && text.length < 240 &&
+        /open an ad in a new tab/i.test(text) &&
+        /keep it open for\s*\d+\s*seconds?/i.test(text));
+    if (adVisitPrompt) {
+      hairmovaScrollRun = null;
+      hairmovaScrolls = 0;
+      show('Reklam ziyareti isteyen aşama (15 sn). Bu etkileşimi senin yapman gerekiyor; site onaylayınca İzrota devam edecek.');
+      return true;
+    }
     const inViewport = el => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
