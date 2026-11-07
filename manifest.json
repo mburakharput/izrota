@@ -99,7 +99,8 @@
         "https://clksz.com/*",
         "https://oii.io/*",
         "https://toolkit.inshorturl.com/*",
-        "https://*.srnky.com/*"
+        "https://*.srnky.com/*",
+        "https://premium.hairmova.com/*"
       ],
       "js": [
         "page-bridge.js"
@@ -141,7 +142,8 @@
         "https://clksz.com/*",
         "https://oii.io/*",
         "https://toolkit.inshorturl.com/*",
-        "https://*.srnky.com/*"
+        "https://*.srnky.com/*",
+        "https://premium.hairmova.com/*"
       ],
       "js": [
         "ui.js",
