@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-adgate10';
+  const assistantBuild = '2.3.8-hairmova-retry11';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -257,6 +257,41 @@
   // actually changes, rather than stopping after four arbitrary scrolls.
   let hairmovaScrollRun = null;
   let hairmovaAdGateSeen = false;
+  const HAIRMOVA_RETRY_KEY = 'izrota:hairmova:ad-gate-retry:v1';
+  let hairmovaReloadScheduled = false;
+  function retryHairmovaAdGateOnce() {
+    // sessionStorage belongs to this tab/origin: survives reload but not a new browser session.
+    // Never send this state to GitHub, remote services or chrome.storage.sync.
+    let record;
+    try {
+      record = JSON.parse(sessionStorage.getItem(HAIRMOVA_RETRY_KEY) || 'null');
+      if (!record || !Number.isFinite(record.time) ||
+          Date.now() - record.time > 20 * 60 * 1000) {
+        record = null;
+      }
+    } catch { record = null; }
+    if (record?.attempts >= 1) {
+      show('Reklam ziyareti koşulu yeniden çıktı. Otomatik yenileme sınırına ulaşıldı; tekrar denemiyorum.');
+      return;
+    }
+    if (hairmovaReloadScheduled) return;
+    try {
+      sessionStorage.setItem(HAIRMOVA_RETRY_KEY,
+        JSON.stringify({time: Date.now(), attempts: 1}));
+    } catch {
+      show('Yenileme geçmişi saklanamadı; sonsuz döngü riskine karşı otomatik yenilemiyorum.');
+      return;
+    }
+    hairmovaReloadScheduled = true;
+    show('Reklam ziyareti isteyen aşama görüldü. Bir kez yenilenip işlem baştan denenecek.');
+    setTimeout(() => {
+      if (enabled && !completed && location.hostname.endsWith('.hairmova.com')) {
+        location.reload();
+      } else {
+        hairmovaReloadScheduled = false;
+      }
+    }, 1400);
+  }
   function hairmovaScrollStep() {
     if (!['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname)) return false;
     // Some later Hairmova phases require a real advertising visit in a new
@@ -278,7 +313,7 @@
       }
       hairmovaScrollRun = null;
       hairmovaScrolls = 0;
-      show('Reklam ziyareti isteyen aşama (15 sn). Bu etkileşimi senin yapman gerekiyor; site onaylayınca İzrota devam edecek.');
+      retryHairmovaAdGateOnce();
       return true;
     }
     hairmovaAdGateSeen = false;
