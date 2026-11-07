@@ -10,6 +10,9 @@
   // Track a stable phase signature and only allow one click per phase.
   let currentStage = '', stageNumber = 0, lastStageChange = Date.now();
   let pendingClick = null;
+  // Hairmova can complete another countdown without changing its phase heading.
+  // A completed wait cycle, not just the heading, unlocks the next Continue.
+  let hairmovaClickCycle = 0;
   let chainHops = 0;
   function stageSignature() {
     const text = document.body?.innerText || '';
@@ -35,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-wait8';
+  const assistantBuild = '2.3.8-hairmova-cycle9';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -278,6 +281,13 @@
       const rect = waiting.getBoundingClientRect();
       if (document.visibilityState === 'visible' && rect.top >= innerHeight) {
         waiting.scrollIntoView({block: 'center', behavior: 'instant'});
+      }
+      // A new visible waiting state is proof that the previous click advanced.
+      // Do not release the lock immediately after a click while stale UI persists.
+      if (pendingClick && Date.now() - pendingClick.time >= 1100 &&
+          pendingClick.hairmova === true && !pendingClick.waitObserved) {
+        hairmovaClickCycle++;
+        pendingClick = null;
       }
       const countdown = shortText(waiting).match(/ready in\s*(\d+)\s*seconds?/i);
       show(countdown ? 'Yeni sayaç bulundu, bekleniyor: ' + countdown[1] + ' sn.' :
@@ -576,8 +586,19 @@
   function click(element) {
     const signature = normalize(element.textContent || element.value || '') + '|' + (element.getAttribute('href') || '');
     const previous = clicked.get(element);
-    if (previous?.signature === signature && previous?.stage === currentStage) {
-      show('Bu aşamadaki düğmeye basıldı; yeni aşama bekleniyor.');
+    const hairmova = ['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname);
+    // Some Hairmova transitions replace the button without updating "Phase 1 of 4".
+    // A distinct replacement button is new evidence, but never retry the same
+    // node unless a waiting state was observed in between.
+    if (hairmova && pendingClick?.stage === currentStage &&
+        pendingClick.element !== element && !pendingClick.element?.isConnected &&
+        Date.now() - pendingClick.time >= 1800) {
+      hairmovaClickCycle++;
+      pendingClick = null;
+    }
+    if (previous?.signature === signature && previous?.stage === currentStage &&
+        (!hairmova || previous.cycle === hairmovaClickCycle)) {
+      show('Bu düğmeye zaten basıldı; sonraki aşama bekleniyor.');
       return;
     }
     if (pendingClick && pendingClick.stage === currentStage) {
@@ -590,8 +611,8 @@
     }
     actionCount++;
     lastAction = Date.now();
-    clicked.set(element, {signature, stage: currentStage});
-    pendingClick = {stage: currentStage, time: Date.now()};
+    clicked.set(element, {signature, stage: currentStage, cycle: hairmovaClickCycle});
+    pendingClick = {stage: currentStage, time: Date.now(), element, hairmova};
     show(`Devam ediliyor… (aşama ${stageNumber}, işlem ${actionCount})`);
     // Same-tab navigation avoids ordinary target=_blank links. No popup permissions are requested.
     if (element.tagName === 'A' && element.target === '_blank') element.target = '_self';
