@@ -29,12 +29,13 @@
       lastStageChange = Date.now();
       pendingClick = null;
       hairmovaScrolls = 0;
+      hairmovaScrollStart = null;
       chrome.runtime.sendMessage({type: 'CHAIN_STAGE', stage: stageNumber})
         .then(result => { if (result?.hops) chainHops = result.hops; }).catch(() => {});
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-new-tab5';
+  const assistantBuild = '2.3.8-hairmova-scroll6';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -248,10 +249,9 @@
       /(?:güvenlik doğrulaması yapılıyor|verify you are human|verifying you are human)/i.test(text) ||
       [...document.querySelectorAll('iframe[src]')].some(element => visible(element) && /challenges\.cloudflare\.com|recaptcha|hcaptcha/.test(element.src));
   }
+  let hairmovaScrollStart = null;
   function hairmovaScrollStep() {
     if (!['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname)) return false;
-    const hint = /scroll\s+down\s+to\s+continue/i.test(document.body?.innerText || '');
-    // The hint may remain in the DOM after the next phase's Continue button appears.
     const buttons = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], a[href], [role="button"]')]
       .filter(element => usable(element) && normalize(element.textContent || element.value || '') === 'continue');
     const inViewport = element => {
@@ -260,44 +260,63 @@
     };
     if (buttons.length === 1) {
       const button = buttons[0];
+      hairmovaScrolls = 0;
+      hairmovaScrollStart = null;
       if (document.visibilityState !== 'visible') {
-        show('Devam düğmesi bulundu. Bu sitenin zamanlayıcısı sekme arka plandayken durabilir.');
+        show('Devam düğmesi hazır. Bu site arka plandayken sayaç veya odağı kontrol edebilir.');
         return true;
       }
       if (!inViewport(button)) {
         button.scrollIntoView({block: 'center', behavior: 'instant'});
-        show('Devam düğmesi bulundu; düğmeye kaydırılıyor…');
+        show('Hazır Devam düğmesine kaydırılıyor…');
         return true;
       }
       if (Date.now() - lastAction >= 900) click(button);
       return true;
     }
     if (buttons.length > 1) {
-      show('Birden fazla Devam düğmesi bulundu; doğru olanı elle seç.');
+      show('Birden fazla Devam düğmesi bulundu. Yanlış düğmeye basmamak için durdum.');
       return true;
     }
-    if (!hint) { hairmovaScrolls = 0; return false; }
+    // Match a visible short instruction, not historical "scroll down" text
+    // anywhere in the full article body.
+    const hint = [...document.querySelectorAll('div, p, span, strong, h3, h4')]
+      .filter(element => visible(element) &&
+        /^(?:scroll\s+down\s+to\s+continue\s*[↓⇩]?|aşağı\s+kaydır(?:arak)?\s+devam\s+et)$/i
+          .test((element.innerText || '').trim()))
+      .sort((a, b) => a.getBoundingClientRect().height - b.getBoundingClientRect().height)[0];
+    if (!hint) {
+      hairmovaScrolls = 0;
+      hairmovaScrollStart = null;
+      return false;
+    }
     if (document.visibilityState !== 'visible') {
-      show('Bu site sekme arka plandayken sayacı durdurabilir. Sekmeyi görünür tut.');
-      return true;
-    }
-    // Prefer navigating to the next control over scrolling by small increments.
-    if (Date.now() - lastHairmovaScroll < 350) return true;
-    if (hairmovaScrolls >= 16) {
-      show('Kaydırma tamamlandı fakat Devam düğmesi bulunamadı. Sayfayı elle kontrol et.');
+      show('Aşağı kaydırma talimatı bulundu ancak sekme arka planda.');
       return true;
     }
     const root = document.scrollingElement || document.documentElement;
-    const before = root.scrollTop;
-    const next = Math.min(root.scrollHeight - root.clientHeight, before + Math.max(750, Math.floor(innerHeight * 1.4)));
-    window.scrollTo({top: next, behavior: 'instant'});
-    lastHairmovaScroll = Date.now();
-    if (root.scrollTop === before) {
-      show('Sayfanın sonuna ulaşıldı; Devam düğmesi bekleniyor.');
+    const current = root.scrollTop;
+    const rect = hint.getBoundingClientRect();
+    const hintY = current + rect.top;
+    // Never chase an old instruction located far above the current viewport.
+    if (rect.bottom < -80) {
+      show('Önceki kaydırma talimatı sayfanın yukarısında kaldı; yeni aşama bekleniyor.');
       return true;
     }
+    if (hairmovaScrollStart === null) hairmovaScrollStart = current;
+    if (Date.now() - lastHairmovaScroll < 650) return true;
+    // Bounded to the hint and one additional viewport; never scroll to page bottom.
+    const maxPosition = Math.min(root.scrollHeight - root.clientHeight,
+      Math.max(hairmovaScrollStart, hintY) + innerHeight);
+    const next = Math.min(maxPosition, current + Math.max(240, Math.round(innerHeight * 0.55)));
+    if (hairmovaScrolls >= 4 || next <= current + 5) {
+      show('Kaydırma sınırına ulaşıldı. Yeni Continue düğmesi ya da aşama bekleniyor.');
+      return true;
+    }
+    window.scrollTo({top: next, behavior: 'instant'});
     hairmovaScrolls++;
-    show(`Sonraki aşamaya hızlı kaydırılıyor… (${hairmovaScrolls}/16)`);
+    lastHairmovaScroll = Date.now();
+    show('Devam kontrolüne sınırlı kaydırma yapılıyor… (' + hairmovaScrolls + '/4)');
     return true;
   }
   let srnkyAdDismissals = 0, lastSrnkyAdDismissal = 0;
