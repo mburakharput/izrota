@@ -35,7 +35,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-scroll7';
+  const assistantBuild = '2.3.8-hairmova-wait8';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -259,32 +259,56 @@
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
     };
+    const textNodes = [...document.querySelectorAll('div, p, span, strong, small, h3, h4')];
+    const shortText = el => (el.innerText || '').replace(/\s+/g, ' ').trim();
+    const foreground = el => visible(el) && el.getBoundingClientRect().bottom >= -40;
+    // Countdown is a distinct state. It must win over old Continue / scroll
+    // controls, even when the next timer is initially below the viewport.
+    const waiting = textNodes.filter(el => {
+      if (!foreground(el)) return false;
+      const text = shortText(el);
+      return text.length < 250 && /(?:please wait while your code is being prepared|ready in\s*\d+\s*seconds?|code is being prepared)/i.test(text);
+    }).sort((a, b) => {
+      const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+      return Math.max(0, ra.top) - Math.max(0, rb.top) || ra.height - rb.height;
+    })[0];
+    if (waiting) {
+      hairmovaScrollRun = null;
+      hairmovaScrolls = 0;
+      const rect = waiting.getBoundingClientRect();
+      if (document.visibilityState === 'visible' && rect.top >= innerHeight) {
+        waiting.scrollIntoView({block: 'center', behavior: 'instant'});
+      }
+      const countdown = shortText(waiting).match(/ready in\s*(\d+)\s*seconds?/i);
+      show(countdown ? 'Yeni sayaç bulundu, bekleniyor: ' + countdown[1] + ' sn.' :
+        'Sayaç hazırlanıyor; lütfen bekle. Kaydırma durduruldu.');
+      return true;
+    }
     const buttons = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], a[href], [role="button"]')]
-      .filter(el => usable(el) && normalize(el.textContent || el.value || '') === 'continue');
+      .filter(el => usable(el) && normalize(el.textContent || el.value || '') === 'continue' &&
+        el.getBoundingClientRect().bottom >= -40);
     if (buttons.length === 1) {
       hairmovaScrollRun = null;
       hairmovaScrolls = 0;
       const button = buttons[0];
       if (document.visibilityState !== 'visible') {
-        show('Devam düğmesi hazır; sekme görünür olduğunda işlenecek.');
+        show('Continue hazır; sekme görünür olduğunda işlenecek.');
         return true;
       }
       if (!inViewport(button)) {
         button.scrollIntoView({block: 'center', behavior: 'instant'});
-        show('Hazır Devam düğmesine gidiliyor…');
+        show('Hazır Continue düğmesine gidiliyor…');
         return true;
       }
       if (Date.now() - lastAction >= 900) click(button);
       return true;
     }
     if (buttons.length > 1) {
-      show('Birden fazla Devam düğmesi var; yanlış işlem yapmamak için durdum.');
+      show('Birden fazla Continue düğmesi var; yanlış işlem yapmamak için durdum.');
       return true;
     }
-    const instruction = [...document.querySelectorAll('div, p, span, strong, h3, h4')]
-      .find(el => visible(el) &&
-        /^(?:scroll\s+down\s+to\s+continue\s*[↓⇩]?|aşağı\s+kaydır(?:arak)?\s+devam\s+et)$/i
-          .test((el.innerText || '').trim()));
+    const instruction = textNodes.find(el => foreground(el) &&
+      /^(?:scroll\s+down\s+to\s+continue\s*[↓⇩]?|aşağı\s+kaydır(?:arak)?\s+devam\s+et)$/i.test(shortText(el)));
     if (!instruction && !hairmovaScrollRun) return false;
     const phase = (document.body?.innerText || '').match(/(?:phase|step)\s*(\d+)\s*(?:of|\/)\s*(\d+)/i);
     const phaseKey = phase ? phase[1] + '/' + phase[2] : '';
@@ -294,33 +318,31 @@
                phaseKey !== hairmovaScrollRun.phaseKey) {
       hairmovaScrollRun = null;
       hairmovaScrolls = 0;
-      show('Yeni sayaç aşamasına geçildi; hazırlanması bekleniyor.');
+      show('Yeni aşama başladı; sayaç bekleniyor.');
       return true;
     }
     if (document.visibilityState !== 'visible') {
-      show('Sayfa kaydırması bekliyor; sekme arka planda.');
+      show('Kaydırma bekliyor; sekme arka planda.');
       return true;
     }
     const root = document.scrollingElement || document.documentElement;
     const now = Date.now();
     if (now - lastHairmovaScroll < 400) return true;
     if (hairmovaScrollRun.scrollCount >= 36 || now - hairmovaScrollRun.started > 35000) {
-      show('Sonraki sayaç bulunamadı. Güvenlik sınırına ulaşıldı; bu aşamayı kontrol et.');
+      show('Sonraki sayaç bulunamadı; güvenlik sınırında duruldu.');
       return true;
     }
-    // After a legitimate scroll gate, keep searching down the article even
-    // when the old instruction is above the viewport.
     const next = Math.min(root.scrollHeight - root.clientHeight,
       root.scrollTop + Math.max(420, Math.round(innerHeight * 0.85)));
     if (next <= root.scrollTop + 5) {
-      show('Sayfanın sonuna ulaşıldı; sonraki sayaç veya Devam düğmesi bekleniyor.');
+      show('Sayfanın sonuna ulaşıldı; yeni sayaç veya Continue bekleniyor.');
       return true;
     }
     window.scrollTo({top: next, behavior: 'instant'});
     hairmovaScrollRun.scrollCount++;
     hairmovaScrolls = hairmovaScrollRun.scrollCount;
     lastHairmovaScroll = now;
-    show('Sonraki sayaç aranıyor… (' + hairmovaScrolls + '/36)');
+    show('Bir sonraki sayaç aranıyor… (' + hairmovaScrolls + '/36)');
     return true;
   }
   let srnkyAdDismissals = 0, lastSrnkyAdDismissal = 0;
