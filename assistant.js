@@ -34,7 +34,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-adblock-detection4';
+  const assistantBuild = '2.3.8-new-tab5';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -208,7 +208,7 @@
       root.querySelector('#hide').addEventListener('click', () => { hidden = true; panel.remove(); });
       document.body.append(panel);
     }
-    statusText.textContent = (['product.hairmova.com', 'srnky.com', 'clksz.com'].includes(location.hostname) ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
+    statusText.textContent = (['product.hairmova.com', 'premium.hairmova.com', 'srnky.com', 'clksz.com', 'get-to.link'].includes(location.hostname) ? `[${assistantBuild}] ` : '') + (chainHops > 1 ? `[Zincir ${chainHops}. site] ` : '') + message;
     toggle.textContent = enabled ? 'Duraklat' : 'Sürdür';
   }
   function go(value, reason) {
@@ -232,6 +232,13 @@
     }
     return hosts.size >= 2;
   }
+  function externalVerificationGate() {
+    if (location.hostname !== 'get-to.link' || !location.pathname.startsWith('/safegate')) return false;
+    const text = (document.body?.innerText || '').slice(0, 12000);
+    if (!/suspicious activity detected|to verify you.re human|solve the captcha/i.test(text)) return false;
+    show('Get-to.link insan doğrulaması istiyor. İzrota burada durdu; dış bağlantılara otomatik gitmez, kod kopyalamaz veya doğrulamayı onaylamaz. Yalnız güvendiğin doğrulamaları kendin değerlendir.');
+    return true;
+  }
   function challengePending() {
     const tokens = [...document.querySelectorAll('[name="cf-turnstile-response"], [name="g-recaptcha-response"], [name="h-captcha-response"]')];
     if (tokens.some(element => element.value?.trim())) return false;
@@ -242,7 +249,7 @@
       [...document.querySelectorAll('iframe[src]')].some(element => visible(element) && /challenges\.cloudflare\.com|recaptcha|hcaptcha/.test(element.src));
   }
   function hairmovaScrollStep() {
-    if (location.hostname !== 'product.hairmova.com') return false;
+    if (!['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname)) return false;
     const hint = /scroll\s+down\s+to\s+continue/i.test(document.body?.innerText || '');
     // The hint may remain in the DOM after the next phase's Continue button appears.
     const buttons = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], a[href], [role="button"]')]
@@ -549,6 +556,7 @@
     if (!ready || !document.body) return;
     if (!enabled) { show('Duraklatıldı.'); return; }
     if (navigating || completed) return;
+    if (externalVerificationGate()) return;
     if (srnkyInspection) {
       show('Reklamdaki Kapatmak alanını bir kez seç. İzrota bu tıklamayı yalnız tanılama için engelleyecek.');
       return;
