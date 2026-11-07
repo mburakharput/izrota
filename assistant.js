@@ -256,6 +256,7 @@
   // countdown is being unlocked. Keep a bounded search active until the UI
   // actually changes, rather than stopping after four arbitrary scrolls.
   let hairmovaScrollRun = null;
+  let hairmovaAdGateSeen = false;
   function hairmovaScrollStep() {
     if (!['product.hairmova.com', 'premium.hairmova.com'].includes(location.hostname)) return false;
     // Some later Hairmova phases require a real advertising visit in a new
@@ -268,11 +269,19 @@
         /open an ad in a new tab/i.test(text) &&
         /keep it open for\s*\d+\s*seconds?/i.test(text));
     if (adVisitPrompt) {
+      if (!hairmovaAdGateSeen) {
+        hairmovaAdGateSeen = true;
+        if (pendingClick?.hairmova === true) {
+          hairmovaClickCycle++;
+          pendingClick = null;
+        }
+      }
       hairmovaScrollRun = null;
       hairmovaScrolls = 0;
       show('Reklam ziyareti isteyen aşama (15 sn). Bu etkileşimi senin yapman gerekiyor; site onaylayınca İzrota devam edecek.');
       return true;
     }
+    hairmovaAdGateSeen = false;
     const inViewport = el => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight;
