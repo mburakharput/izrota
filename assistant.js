@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-hairmova-retry11';
+  const assistantBuild = '2.3.8-exeygo-ready12';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -642,6 +642,21 @@
     }
     return null;
   }
+  function exeygoReadyLink() {
+    // Only the observed Exeygo completion state, never generic ad/promotional links.
+    if (!belongs(location.hostname, 'exeygo.com')) return false;
+    const ready = [...document.querySelectorAll('h1, h2, h3, p, div, span, strong')]
+      .some(el => visible(el) && (el.textContent || '').trim().toLowerCase() === 'you can open your link now');
+    if (!ready) return false;
+    const options = [...document.querySelectorAll('a[href], button, [role="button"]')]
+      .filter(el => usable(el) && normalize(el.textContent || el.value || '') === 'go to your link');
+    if (options.length !== 1) {
+      show('Exeygo bağlantısı hazır; güvenilir tek Go to your link düğmesi bekleniyor.');
+      return true;
+    }
+    click(options[0]);
+    return true;
+  }
   function click(element) {
     const signature = normalize(element.textContent || element.value || '') + '|' + (element.getAttribute('href') || '');
     const previous = clicked.get(element);
@@ -702,6 +717,7 @@
     if (target && go(target)) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
     if (Date.now() - lastAction < 1800) return;
+    if (exeygoReadyLink()) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
