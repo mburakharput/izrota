@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-exeygo-ready12';
+  const assistantBuild = '2.3.8-lootlog13';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -99,7 +99,7 @@
     'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
     'digiztechno.com', 'tournguide.com', 'yrtourguide.com', 'techmize.net',
     'technons.com', 'biovetro.net', 'dailyjobposting.xyz',
-    'clksz.com', 'oii.io', 'inshorturl.com'];
+    'clksz.com', 'oii.io', 'inshorturl.com', 'lootlog.online'];
   const downloadHosts = ['send.now', 'hexload.com', 'usersdrive.com', 'fileserve.com', 'katfile.co', 'katfile.com', 'clickupload.click', 'ddownload.com', 'fast-down.com', 'mdiaload.com', 'mega.nz', 'vikingfile.com', 'gofile.io', 'megaup.net', 'nitroflare.com'];
   const belongs = (host, base) => host === base || host.endsWith('.' + base);
   const isShort = () => shortHosts.some(host => belongs(location.hostname, host));
@@ -642,6 +642,19 @@
     }
     return null;
   }
+  function lootlogVerificationStep() {
+    if (location.hostname !== 'blog.lootlog.online') return false;
+    const controls = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"], a[href]')]
+      .filter(element => usable(element) &&
+        /^(?:verify|verify & continue|verify and continue)$/i.test(
+          (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
+    if (!controls.length) return false;
+    // "Verify" is ambiguous: an ordinary shortlink step and an actual human
+    // verification may look identical. Never forge a verification or solve it
+    // by blindly pressing the button.
+    show('Lootlog Verify adımı bulundu. Güvenlik doğrulaması olup olmadığı doğrulanamadı; lütfen bu düğmeyi kendin kontrol et. Tamamlanınca sonraki destekli adımlara devam edeceğim.');
+    return true;
+  }
   function exeygoReadyLink() {
     // Only the observed Exeygo completion state, never generic ad/promotional links.
     if (!belongs(location.hostname, 'exeygo.com')) return false;
@@ -716,6 +729,7 @@
     const target = directDestination();
     if (target && go(target)) return;
     if (challengePending()) { show('Robot doğrulamasını tamamla; ardından otomatik devam edeceğim.'); return; }
+    if (lootlogVerificationStep()) return;
     if (Date.now() - lastAction < 1800) return;
     if (exeygoReadyLink()) return;
     if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
