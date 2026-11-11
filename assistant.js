@@ -694,6 +694,10 @@
       return true;
     }
     if (step && (nextArticlePrompt || nextArticle.length > 0)) {
+      if (challengePending()) {
+        show('Lootlog insan doğrulaması bulundu; otomatik tıklama durduruldu.');
+        return true;
+      }
       const count = nextArticle.length;
       show('Lootlog sonraki makale adımı: ' + count +
         ' uygun Continue reading öğesi bulundu. Tek hedef seçilemiyorsa işlem durduruldu.');
