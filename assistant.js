@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-step18';
+  const assistantBuild = '2.3.8-lootlog-card19';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -656,16 +656,26 @@
         (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     const readingPrompt = /continue reading/i.test(text) &&
       /click to verify you(?:'|’)?re reading this article/i.test(text);
-    // Each Lootlog step may repeat the same three-button UI without changing the
-    // step number until the article navigation completes.
+    // The action can be nested inside a card (and its parent can repeat its
+    // text). Select by the nearest visible "Go to the next article" card,
+    // rather than requiring the entire page to have exactly one matching item.
     const nextArticlePrompt = /go to the next article/i.test(text);
-    const nextArticle = [...document.querySelectorAll('a[href], button, [role="button"]')]
+    const readingActions = [...document.querySelectorAll('a[href], button, input[type="button"], input[type="submit"], [role="button"]')]
       .filter(element => usable(element) &&
-        normalize(element.textContent || element.value || '') === 'continue reading');
-    // Step 2+ may show a single Continue reading button without repeating
-    // the "Go to the next article" heading. Restrict by active 1–4 step,
-    // exact button label, unique control and absent human verification.
-    if (step && nextArticle.length === 1 && !challengePending()) {
+        /^continue reading(?:\s*[→➜»›])?$/i.test(
+          (element.innerText || element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
+    const actionCard = element => {
+      let parent = element.parentElement;
+      for (let depth = 0; parent && depth < 7; depth++, parent = parent.parentElement) {
+        const cardText = (parent.innerText || '').slice(0, 2200);
+        if (/go to the next article/i.test(cardText)) return parent;
+      }
+      return null;
+    };
+    const withinCard = readingActions.filter(element => actionCard(element));
+    const nextArticle = withinCard.length ? withinCard : readingActions;
+    if (step && nextArticle.length === 1 && !challengePending() &&
+        (nextArticlePrompt || withinCard.length === 1)) {
       const candidate = nextArticle[0];
       if (candidate.tagName === 'A' && !safeUrl(candidate.getAttribute('href') || '')) {
         show('Lootlog sonraki makale bağlantısı güvenli bir HTTPS adresi değil; otomatik açılmıyor.');
@@ -683,8 +693,10 @@
       if (Date.now() - lastAction >= 1200) click(candidate);
       return true;
     }
-    if (step && (nextArticlePrompt || nextArticle.length > 0) && nextArticle.length !== 1) {
-      show('Lootlog Continue reading aşaması belirsiz; tek bir etkin düğme bulunamadı.');
+    if (step && (nextArticlePrompt || nextArticle.length > 0)) {
+      const count = nextArticle.length;
+      show('Lootlog sonraki makale adımı: ' + count +
+        ' uygun Continue reading öğesi bulundu. Tek hedef seçilemiyorsa işlem durduruldu.');
       return true;
     }
     // Within any step, Verify changes to Verify reading without changing the step number.
