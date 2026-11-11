@@ -11,6 +11,7 @@
   style.textContent += '.izrota-catalog-links button{font:600 11px system-ui,sans-serif;background:#202b40;color:#fff;border:1px solid #52637d;border-radius:5px;padding:2px 6px;cursor:pointer}.izrota-catalog-links{position:relative}.izrota-choices{position:absolute;z-index:2147483640;top:100%;left:0;width:260px;max-height:340px;overflow:auto;padding:9px;border-radius:9px;background:#172237;color:white;box-shadow:0 6px 24px #0008;text-align:left}.izrota-choices-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.izrota-choices .izrota-choice{display:flex;align-items:center;gap:8px;width:100%;padding:5px;background:transparent;border:0;text-align:left;color:white}.izrota-choice:hover{background:#365072}.izrota-choice img{width:36px;height:52px;object-fit:cover}';
   style.textContent += '.izrota-catalog-links a[data-izrota-service="imdb"],.izrota-catalog-links button[data-izrota-service="imdb"]{background:#f5c518!important;border-color:#d7a900!important;color:#111!important;font-weight:800!important}.izrota-catalog-links a[data-izrota-service="imdb"]:hover,.izrota-catalog-links button[data-izrota-service="imdb"]:hover{background:#e2b20d!important;color:#111!important}';
   style.textContent += '.izrota-catalog-links{position:relative!important;z-index:2147483000!important;pointer-events:auto!important}.izrota-catalog-links button{pointer-events:auto!important;position:relative!important;z-index:2147483001!important}.izrota-choices{position:fixed!important;z-index:2147483646!important;max-width:calc(100vw - 16px);max-height:min(340px,calc(100vh - 16px));box-sizing:border-box;pointer-events:auto!important}.izrota-choices *{pointer-events:auto!important}';
+  style.textContent += '.izrota-catalog-detail-toolbar{position:fixed!important;pointer-events:auto!important;isolation:isolate;z-index:2147483645!important}.izrota-catalog-detail-toolbar button{pointer-events:auto!important;cursor:pointer!important}';
   (document.head || document.documentElement).appendChild(style);
 
   function limit(job) {
@@ -315,9 +316,26 @@
     if (!title) return;
     heading.dataset.izrotaDetailPending = '1';
     const wrap = document.createElement('span');
-    wrap.className = 'izrota-catalog-links';
-    wrap.style.cssText = 'font-size:initial;vertical-align:middle;margin-left:12px';
-    heading.append(wrap);
+    wrap.className = 'izrota-catalog-links izrota-catalog-detail-toolbar';
+    wrap.style.cssText = 'font-size:initial;position:fixed!important;z-index:2147483645!important;pointer-events:auto!important';
+    // Do not nest interactive buttons inside PSA's heading/link/overlay.
+    // Place them in document.body and pin visually beside the title instead.
+    document.body.append(wrap);
+    const positionToolbar = () => {
+      if (!heading.isConnected || !wrap.isConnected) return;
+      const r = heading.getBoundingClientRect();
+      const isInView = r.bottom >= 0 && r.top <= innerHeight;
+      wrap.style.display = isInView ? 'inline-flex' : 'none';
+      if (!isInView) return;
+      const rowLeft = Math.max(8, Math.min(innerWidth - 160, r.right + 10));
+      const rowTop = Math.max(8, Math.min(innerHeight - 34, r.top + Math.max(0, (r.height - 25) / 2)));
+      wrap.style.left = rowLeft + 'px';
+      wrap.style.top = rowTop + 'px';
+      wrap.style.margin = '0';
+    };
+    positionToolbar();
+    window.addEventListener('scroll', positionToolbar, {passive:true});
+    window.addEventListener('resize', positionToolbar, {passive:true});
     loadingControls(wrap);
     const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
     (async () => {
