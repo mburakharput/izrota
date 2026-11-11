@@ -146,8 +146,14 @@
 
   async function chooseCandidate(wrap, title, type, service) {
     let panel = document.querySelector('.izrota-choices');
-    if (panel) { panel.remove(); return; }
+    if (panel) {
+      const same = panel.dataset.service === service && panel.dataset.title === title;
+      panel.remove();
+      if (same) return;
+    }
     panel = document.createElement('div');
+    panel.dataset.service = service;
+    panel.dataset.title = title;
     panel.className = 'izrota-choices';
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
