@@ -327,8 +327,18 @@
       const isInView = r.bottom >= 0 && r.top <= innerHeight;
       wrap.style.display = isInView ? 'inline-flex' : 'none';
       if (!isInView) return;
-      const rowLeft = Math.max(8, Math.min(innerWidth - 160, r.right + 10));
-      const rowTop = Math.max(8, Math.min(innerHeight - 34, r.top + Math.max(0, (r.height - 25) / 2)));
+      // The heading may span the full row even when its title is centered.
+      // Position beside the actual title text rather than the row boundary.
+      let textBox = r;
+      const firstText = [...heading.childNodes].find(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+      if (firstText) {
+        const range = document.createRange();
+        range.selectNodeContents(firstText);
+        const rects = [...range.getClientRects()];
+        if (rects.length) textBox = rects[rects.length - 1];
+      }
+      const rowLeft = Math.max(8, Math.min(innerWidth - 160, textBox.right + 10));
+      const rowTop = Math.max(8, Math.min(innerHeight - 34, textBox.top + Math.max(0, (textBox.height - 25) / 2)));
       wrap.style.left = rowLeft + 'px';
       wrap.style.top = rowTop + 'px';
       wrap.style.margin = '0';
