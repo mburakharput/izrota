@@ -18,7 +18,7 @@
   // No URL, title, cookies, HTML, or query values are recorded.
   const catalogDiag = {
     pointer: 0, click: 0, handler: 0, opened: 0,
-    closed: 0, last: 'henüz tıklama yok'
+    closed: 0, last: 'henüz tıklama yok', lastSnapshot: 'henüz ölçülmedi'
   };
   function catalogPickerReport() {
     const buttons = [...document.querySelectorAll('.izrota-catalog-links button[data-izrota-service]')]
@@ -48,6 +48,8 @@
       'Click olayı: ' + catalogDiag.click,
       'Picker işleyicisi: ' + catalogDiag.handler,
       'Picker açılışı: ' + catalogDiag.opened,
+      'Picker kapanışı: ' + catalogDiag.closed,
+      'Son tıklamada: ' + catalogDiag.lastSnapshot,
       'Son olay: ' + catalogDiag.last,
       'Picker DOM: ' + !!panel,
       'Picker görünür: ' + !!(panel && panel.getClientRects().length),
@@ -64,6 +66,7 @@
     toggle.id = 'izrota-picker-diagnostic';
     toggle.textContent = 'IMDb/TMDb tanıla';
     toggle.style.cssText = 'position:fixed!important;bottom:12px!important;right:12px!important;z-index:2147483647!important;background:#182b47!important;color:#fff!important;padding:9px 12px!important;border:2px solid #67c5ef!important;border-radius:8px!important;cursor:pointer!important;font:600 12px system-ui!important;pointer-events:auto!important';
+    toggle.addEventListener('pointerdown', event => { event.stopPropagation(); });
     toggle.addEventListener('click', event => {
       event.stopPropagation();
       let diagnostics = document.getElementById('izrota-picker-report');
@@ -78,6 +81,7 @@
       copy.type='button';
       copy.textContent='Raporu kopyala';
       copy.style.cssText='margin-top:8px!important;padding:7px!important;background:#246cca!important;color:white!important;cursor:pointer!important;border-radius:6px!important';
+      copy.addEventListener('pointerdown', event => { event.stopPropagation(); });
       copy.addEventListener('click', async event => {
         event.stopPropagation();
         const report = catalogPickerReport();
@@ -89,6 +93,7 @@
       refresh.type='button';
       refresh.textContent='Yenile';
       refresh.style.cssText=copy.style.cssText;
+      refresh.addEventListener('pointerdown', event => { event.stopPropagation(); });
       refresh.addEventListener('click', event=>{event.stopPropagation();content.textContent=catalogPickerReport();});
       diagnostics.append(content,copy,refresh);
       document.body.append(diagnostics);
@@ -254,22 +259,25 @@
     panel.setAttribute('role','dialog');
     panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
     panel.textContent = 'Olası yapımlar aranıyor…';
+    catalogDiag.lastSnapshot='Picker: oluşturuluyor';
     // Keep the picker outside PSA headings/cards: their overflow, transforms
     // and click handlers can clip or swallow an embedded dialog.
     document.body.append(panel);
     catalogDiag.opened++;
     catalogDiag.last='seçim penceresi DOM içine eklendi';
+    catalogDiag.lastSnapshot='Picker DOM=' + panel.isConnected + ', görünür=' +
+      !!panel.getClientRects().length;
     const anchor = wrap.querySelector('[data-izrota-service="' + service.toLowerCase() + '"]');
     const place = () => {
       if (!anchor?.isConnected || !panel.isConnected) return;
-      const rect = anchor.getBoundingClientRect();
-      const left = Math.max(8, Math.min(innerWidth - 292, rect.left));
-      const top = Math.max(8, Math.min(innerHeight - 360, rect.bottom + 8));
-      panel.style.left = left + 'px';
-      panel.style.top = top + 'px';
+      // Center the chooser so a title, scroll position, or page overlay cannot
+      // cause the chooser to appear out of the viewport.
+      panel.style.left = '50%';
+      panel.style.top = '50%';
+      panel.style.transform = 'translate(-50%,-50%)';
     };
     place();
-    const close = () => panel.remove();
+    const close = () => { catalogDiag.closed++; panel.remove(); };
     // Capture outside clicks even when PSA uses click handlers on its cards.
     // Defer listener installation so the opening click cannot close the panel.
     if (!globalThis.__izrotaOutsidePickerInstalled) {
@@ -277,7 +285,12 @@
       document.addEventListener('pointerdown', event => {
         document.querySelectorAll('.izrota-choices').forEach(openPanel => {
           if (!openPanel.contains(event.target) &&
-              !event.target.closest?.('[data-izrota-service]')) openPanel.remove();
+              !event.target.closest?.('[data-izrota-service]') &&
+              !event.target.closest?.('#izrota-picker-diagnostic, #izrota-picker-report')) {
+            catalogDiag.closed++;
+            catalogDiag.last='seçim dışına basılarak kapatıldı';
+            openPanel.remove();
+          }
         });
       }, true);
       document.addEventListener('keydown', event => {
@@ -367,6 +380,8 @@
     button.addEventListener('pointerdown', event => { event.stopPropagation(); });
     button.addEventListener('click', event => {
       catalogDiag.last='IMDb/TMDb click işleyicisine ulaştı';
+      catalogDiag.lastSnapshot='Düğme tıklandı, görünür=' + !!button.getClientRects().length +
+        ', etkin=' + !button.disabled;
       event.preventDefault();
       event.stopImmediatePropagation();
       chooseCandidate(wrap,title,type,name);
