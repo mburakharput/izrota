@@ -11,6 +11,7 @@
   style.textContent += '.izrota-catalog-links button{font:600 11px system-ui,sans-serif;background:#202b40;color:#fff;border:1px solid #52637d;border-radius:5px;padding:2px 6px;cursor:pointer}.izrota-catalog-links{position:relative}.izrota-choices{position:absolute;z-index:2147483640;top:100%;left:0;width:260px;max-height:340px;overflow:auto;padding:9px;border-radius:9px;background:#172237;color:white;box-shadow:0 6px 24px #0008;text-align:left}.izrota-choices-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.izrota-choices .izrota-choice{display:flex;align-items:center;gap:8px;width:100%;padding:5px;background:transparent;border:0;text-align:left;color:white}.izrota-choice:hover{background:#365072}.izrota-choice img{width:36px;height:52px;object-fit:cover}';
   style.textContent += '.izrota-catalog-links a[data-izrota-service="imdb"],.izrota-catalog-links button[data-izrota-service="imdb"]{background:#f5c518!important;border-color:#d7a900!important;color:#111!important;font-weight:800!important}.izrota-catalog-links a[data-izrota-service="imdb"]:hover,.izrota-catalog-links button[data-izrota-service="imdb"]:hover{background:#e2b20d!important;color:#111!important}';
   style.textContent += '.izrota-catalog-links{position:relative!important;z-index:2147483000!important;pointer-events:auto!important}.izrota-catalog-links button{pointer-events:auto!important;position:relative!important;z-index:2147483001!important}.izrota-choices{position:fixed!important;z-index:2147483646!important;max-width:calc(100vw - 16px);max-height:min(340px,calc(100vh - 16px));box-sizing:border-box;pointer-events:auto!important}.izrota-choices *{pointer-events:auto!important}';
+  style.textContent += 'dialog.izrota-choices::backdrop{background:rgba(0,0,0,.55)!important}';
   style.textContent += '.izrota-catalog-detail-toolbar{position:fixed!important;pointer-events:auto!important;isolation:isolate;z-index:2147483645!important}.izrota-catalog-detail-toolbar button{pointer-events:auto!important;cursor:pointer!important}';
   (document.head || document.documentElement).appendChild(style);
 
@@ -52,6 +53,7 @@
       'Son tıklamada: ' + catalogDiag.lastSnapshot,
       'Son olay: ' + catalogDiag.last,
       'Picker DOM: ' + !!panel,
+      'Picker modal açık: ' + !!panel?.open,
       'Picker görünür: ' + !!(panel && panel.getClientRects().length),
       ...detail,
       'Not: Tam sayfa adresi, bağlantı parametreleri ve özel veriler raporlanmaz.'
@@ -252,17 +254,24 @@
       panel.remove();
       if (same) return;
     }
-    panel = document.createElement('div');
+    panel = document.createElement('dialog');
     panel.dataset.service = service;
     panel.dataset.title = title;
     panel.className = 'izrota-choices';
-    panel.setAttribute('role','dialog');
+    panel.style.cssText = 'display:block!important;visibility:visible!important;opacity:1!important;position:fixed!important;inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;z-index:2147483647!important;width:min(360px,calc(100vw - 24px))!important;min-height:90px!important;max-height:70vh!important;overflow:auto!important;padding:16px!important;border:2px solid #67c5ef!important;border-radius:12px!important;box-sizing:border-box!important;background:#172237!important;color:white!important;box-shadow:0 12px 50px #000a!important;pointer-events:auto!important;font:14px/1.5 system-ui!important';
     panel.setAttribute('aria-label',title + ' için olası eşleşmeler');
     panel.textContent = 'Olası yapımlar aranıyor…';
     catalogDiag.lastSnapshot='Picker: oluşturuluyor';
     // Keep the picker outside PSA headings/cards: their overflow, transforms
     // and click handlers can clip or swallow an embedded dialog.
     document.body.append(panel);
+    // A native modal dialog enters the browser top layer, above site overlays
+    // regardless of their z-index or stacking contexts.
+    try { panel.showModal(); }
+    catch (error) {
+      panel.setAttribute('open', '');
+      catalogDiag.last='modal açılamadı: ' + error.name;
+    }
     catalogDiag.opened++;
     catalogDiag.last='seçim penceresi DOM içine eklendi';
     catalogDiag.lastSnapshot='Picker DOM=' + panel.isConnected + ', görünür=' +
@@ -275,9 +284,18 @@
       panel.style.left = '50%';
       panel.style.top = '50%';
       panel.style.transform = 'translate(-50%,-50%)';
+      panel.style.margin = '0';
     };
     place();
-    const close = () => { catalogDiag.closed++; panel.remove(); };
+    const close = () => {
+      catalogDiag.closed++;
+      if (panel.open && typeof panel.close === 'function') panel.close();
+      panel.remove();
+    };
+    panel.addEventListener('cancel', event => {
+      event.preventDefault();
+      close();
+    });
     // Capture outside clicks even when PSA uses click handlers on its cards.
     // Defer listener installation so the opening click cannot close the panel.
     if (!globalThis.__izrotaOutsidePickerInstalled) {
