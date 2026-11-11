@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog13';
+  const assistantBuild = '2.3.8-lootlog-verify14';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -644,15 +644,25 @@
   }
   function lootlogVerificationStep() {
     if (location.hostname !== 'blog.lootlog.online') return false;
-    const controls = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"], a[href]')]
+    const text = (document.body?.innerText || '').slice(0, 6000);
+    const step = /\bstep\s+1\s+(?:of|\/)\s*4\b/i.test(text);
+    const instruction = /click\s+(?:the\s+)?verify\s+button\s+first/i.test(text);
+    const controls = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]')]
       .filter(element => usable(element) &&
-        /^(?:verify|verify & continue|verify and continue)$/i.test(
-          (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
+        /^verify$/i.test((element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     if (!controls.length) return false;
-    // "Verify" is ambiguous: an ordinary shortlink step and an actual human
-    // verification may look identical. Never forge a verification or solve it
-    // by blindly pressing the button.
-    show('Lootlog Verify adımı bulundu. Güvenlik doğrulaması olup olmadığı doğrulanamadı; lütfen bu düğmeyi kendin kontrol et. Tamamlanınca sonraki destekli adımlara devam edeceğim.');
+    // Only the user-observed shortlink Step 1/4 action. Never assume a generic
+    // Verify button is human verification, or click external advertising links.
+    if (challengePending() || !step || !instruction || controls.length !== 1) {
+      show('Verify düğmesi bulundu ancak güvenli normal aşama doğrulanamadı; kullanıcı kontrolü gerekiyor.');
+      return true;
+    }
+    if (document.visibilityState !== 'visible') {
+      show('Lootlog Verify hazır; sekme görünür olduğunda devam edilecek.');
+      return true;
+    }
+    if (Date.now() - lastAction < 1800) return true;
+    click(controls[0]);
     return true;
   }
   function exeygoReadyLink() {
