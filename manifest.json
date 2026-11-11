@@ -42,7 +42,8 @@
     {
       "matches": [
         "https://psa.wf/*",
-        "https://psa.rip/*"
+        "https://psa.rip/*",
+        "https://psarips.is/*"
       ],
       "js": [
         "catalog-links.js"
@@ -56,7 +57,10 @@
         "https://psa.wf/movie/*",
         "https://psa.rip/movie/*",
         "https://psa.wf/movies/*",
-        "https://psa.rip/movies/*"
+        "https://psa.rip/movies/*",
+        "https://psarips.is/tv-show/*",
+        "https://psarips.is/movie/*",
+        "https://psarips.is/movies/*"
       ],
       "js": [
         "ui.js",
@@ -101,7 +105,8 @@
         "https://toolkit.inshorturl.com/*",
         "https://*.srnky.com/*",
         "https://premium.hairmova.com/*",
-        "https://*.lootlog.online/*"
+        "https://*.lootlog.online/*",
+        "https://psarips.is/goto/*"
       ],
       "js": [
         "page-bridge.js"
@@ -145,7 +150,8 @@
         "https://toolkit.inshorturl.com/*",
         "https://*.srnky.com/*",
         "https://premium.hairmova.com/*",
-        "https://*.lootlog.online/*"
+        "https://*.lootlog.online/*",
+        "https://psarips.is/goto/*"
       ],
       "js": [
         "ui.js",
