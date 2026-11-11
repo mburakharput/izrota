@@ -24,6 +24,12 @@ async function refresh() {
       add.hidden = installed;
       if (!installed) status.textContent = 'Bu PSA adresinde İzrota henüz etkin değil. Bu sitede de etkinleştir düğmesine bas.';
       if (!installed) return;
+      if (!psaGoto.test(url.pathname)) {
+        status.textContent = psaPath.test(url.pathname)
+          ? 'PSA film/dizi sayfası tanındı. Bağlantı bulma kartları sayfa üzerinde çalışır.'
+          : 'PSA kataloğu tanındı. İzrota film/dizi bağlantılarını bu sitede destekliyor.';
+        return;
+      }
     }
     const result = await chrome.tabs.sendMessage(tab.id, {type: 'STATUS'});
     status.textContent = result.state;
