@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-reading15';
+  const assistantBuild = '2.3.8-lootlog-article16';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -655,6 +655,34 @@
         (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     const readingPrompt = /continue reading/i.test(text) &&
       /click to verify you(?:'|’)?re reading this article/i.test(text);
+    // After Verify reading, Lootlog presents a distinct article navigation card
+    // while the heading can still say Step 1 of 4. Match that card explicitly.
+    const nextArticlePrompt = /go to the next article/i.test(text);
+    const nextArticle = [...document.querySelectorAll('a[href], button, [role="button"]')]
+      .filter(element => usable(element) &&
+        normalize(element.textContent || element.value || '') === 'continue reading');
+    if (step && nextArticlePrompt && nextArticle.length === 1 && !challengePending()) {
+      const candidate = nextArticle[0];
+      if (candidate.tagName === 'A' && !safeUrl(candidate.getAttribute('href') || '')) {
+        show('Lootlog sonraki makale bağlantısı güvenli bir HTTPS adresi değil; otomatik açılmıyor.');
+        return true;
+      }
+      if (document.visibilityState !== 'visible') {
+        show('Sonraki makale hazır; sekme görünür olduğunda devam edilecek.');
+        return true;
+      }
+      if (pendingClick?.stage === currentStage && pendingClick.element !== candidate &&
+          /^verify reading\|/.test(clicked.get(pendingClick.element)?.signature || '') &&
+          Date.now() - pendingClick.time >= 1200) {
+        pendingClick = null;
+      }
+      if (Date.now() - lastAction >= 1200) click(candidate);
+      return true;
+    }
+    if (nextArticlePrompt && nextArticle.length !== 1) {
+      show('Sonraki makale aşaması algılandı ancak tek bir Continue reading düğmesi bulunamadı.');
+      return true;
+    }
     // Step 1 changes from Verify to Verify reading without changing "Step 1 of 4".
     // Treat a replaced prior button as a new UI state, not a click retry.
     if (step && readingPrompt && reading.length === 1 && !challengePending()) {
