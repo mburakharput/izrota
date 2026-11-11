@@ -14,6 +14,99 @@
   style.textContent += '.izrota-catalog-detail-toolbar{position:fixed!important;pointer-events:auto!important;isolation:isolate;z-index:2147483645!important}.izrota-catalog-detail-toolbar button{pointer-events:auto!important;cursor:pointer!important}';
   (document.head || document.documentElement).appendChild(style);
 
+  // Opt-in, local-only diagnostic for catalogue picker interactions.
+  // No URL, title, cookies, HTML, or query values are recorded.
+  const catalogDiag = {
+    pointer: 0, click: 0, handler: 0, opened: 0,
+    closed: 0, last: 'henüz tıklama yok'
+  };
+  function catalogPickerReport() {
+    const buttons = [...document.querySelectorAll('.izrota-catalog-links button[data-izrota-service]')]
+      .filter(el => el.textContent?.trim().endsWith('?'));
+    const detail = [];
+    for (const button of buttons.slice(0, 4)) {
+      const rect = button.getBoundingClientRect();
+      const middleX = Math.round(rect.left + rect.width / 2);
+      const middleY = Math.round(rect.top + rect.height / 2);
+      const hit = document.elementFromPoint(middleX, middleY);
+      const style = getComputedStyle(button);
+      detail.push([
+        button.dataset.izrotaService === 'imdb' ? 'IMDb' : 'TMDb',
+        'görünür=' + !!button.getClientRects().length,
+        'pasif=' + !!button.disabled,
+        'pointer=' + style.pointerEvents,
+        'üstteki=' + (hit?.tagName || 'yok'),
+        'üstteİzrota=' + !!(hit === button || button.contains(hit))
+      ].join(' '));
+    }
+    const panel = document.querySelector('.izrota-choices');
+    return [
+      'İzrota 2.3.8 — IMDb/TMDb etkileşim tanısı',
+      'Alan: ' + (location.hostname === 'psarips.is' ? 'psarips.is' : 'diğer'),
+      'Düğme: ' + buttons.length,
+      'Pointer olayı: ' + catalogDiag.pointer,
+      'Click olayı: ' + catalogDiag.click,
+      'Picker işleyicisi: ' + catalogDiag.handler,
+      'Picker açılışı: ' + catalogDiag.opened,
+      'Son olay: ' + catalogDiag.last,
+      'Picker DOM: ' + !!panel,
+      'Picker görünür: ' + !!(panel && panel.getClientRects().length),
+      ...detail,
+      'Not: Tam sayfa adresi, bağlantı parametreleri ve özel veriler raporlanmaz.'
+    ].join('\n');
+  }
+  function catalogPickerDiagnostics() {
+    if (location.hostname !== 'psarips.is') return;
+    if (!/^\/(?:movie|movies|tv-show)\//i.test(location.pathname)) return;
+    if (document.getElementById('izrota-picker-diagnostic')) return;
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.id = 'izrota-picker-diagnostic';
+    toggle.textContent = 'IMDb/TMDb tanıla';
+    toggle.style.cssText = 'position:fixed!important;bottom:12px!important;right:12px!important;z-index:2147483647!important;background:#182b47!important;color:#fff!important;padding:9px 12px!important;border:2px solid #67c5ef!important;border-radius:8px!important;cursor:pointer!important;font:600 12px system-ui!important;pointer-events:auto!important';
+    toggle.addEventListener('click', event => {
+      event.stopPropagation();
+      let diagnostics = document.getElementById('izrota-picker-report');
+      if (diagnostics) {diagnostics.remove();return;}
+      diagnostics = document.createElement('div');
+      diagnostics.id = 'izrota-picker-report';
+      diagnostics.style.cssText = 'position:fixed!important;bottom:54px!important;right:12px!important;z-index:2147483647!important;background:#102036!important;color:#fff!important;border:1px solid #67c5ef!important;border-radius:9px!important;padding:10px!important;width:min(390px,calc(100vw - 24px))!important;max-height:60vh!important;overflow:auto!important;box-shadow:0 12px 30px #0008!important;pointer-events:auto!important';
+      const content = document.createElement('pre');
+      content.style.cssText='white-space:pre-wrap!important;word-break:break-word!important;font:12px/1.5 ui-monospace,monospace!important;color:#fff!important;margin:0!important';
+      content.textContent = catalogPickerReport();
+      const copy = document.createElement('button');
+      copy.type='button';
+      copy.textContent='Raporu kopyala';
+      copy.style.cssText='margin-top:8px!important;padding:7px!important;background:#246cca!important;color:white!important;cursor:pointer!important;border-radius:6px!important';
+      copy.addEventListener('click', async event => {
+        event.stopPropagation();
+        const report = catalogPickerReport();
+        content.textContent=report;
+        try {await navigator.clipboard.writeText(report);copy.textContent='Kopyalandı';}
+        catch {copy.textContent='Kopyalama engellendi; rapor metnini seçebilirsin';}
+      });
+      const refresh = document.createElement('button');
+      refresh.type='button';
+      refresh.textContent='Yenile';
+      refresh.style.cssText=copy.style.cssText;
+      refresh.addEventListener('click', event=>{event.stopPropagation();content.textContent=catalogPickerReport();});
+      diagnostics.append(content,copy,refresh);
+      document.body.append(diagnostics);
+    });
+    document.body.append(toggle);
+    document.addEventListener('pointerdown', event => {
+      if (event.target.closest?.('.izrota-catalog-links [data-izrota-service]')) {
+        catalogDiag.pointer++;
+        catalogDiag.last='düğmede pointerdown';
+      }
+    }, true);
+    document.addEventListener('click', event => {
+      if (event.target.closest?.('.izrota-catalog-links [data-izrota-service]')) {
+        catalogDiag.click++;
+        catalogDiag.last='düğmede click';
+      }
+    }, true);
+  }
   function limit(job) {
     return new Promise(resolve => {
       queue.push({job, resolve});
@@ -146,6 +239,8 @@
   }
 
   async function chooseCandidate(wrap, title, type, service) {
+    catalogDiag.handler++;
+    catalogDiag.last='seçim işleyicisi çalıştı';
     let panel = document.querySelector('.izrota-choices');
     if (panel) {
       const same = panel.dataset.service === service && panel.dataset.title === title;
@@ -162,6 +257,8 @@
     // Keep the picker outside PSA headings/cards: their overflow, transforms
     // and click handlers can clip or swallow an embedded dialog.
     document.body.append(panel);
+    catalogDiag.opened++;
+    catalogDiag.last='seçim penceresi DOM içine eklendi';
     const anchor = wrap.querySelector('[data-izrota-service="' + service.toLowerCase() + '"]');
     const place = () => {
       if (!anchor?.isConnected || !panel.isConnected) return;
@@ -269,6 +366,7 @@
     button.title=title+' — olası yapımları göster';
     button.addEventListener('pointerdown', event => { event.stopPropagation(); });
     button.addEventListener('click', event => {
+      catalogDiag.last='IMDb/TMDb click işleyicisine ulaştı';
       event.preventDefault();
       event.stopImmediatePropagation();
       chooseCandidate(wrap,title,type,name);
@@ -416,5 +514,6 @@
     requestAnimationFrame(() => {queued = false; addLinks();});
   });
   addLinks();
+  catalogPickerDiagnostics();
   observer.observe(document.documentElement,{subtree:true,childList:true});
 })();
