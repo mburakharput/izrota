@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-steps17';
+  const assistantBuild = '2.3.8-lootlog-step18';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -662,7 +662,10 @@
     const nextArticle = [...document.querySelectorAll('a[href], button, [role="button"]')]
       .filter(element => usable(element) &&
         normalize(element.textContent || element.value || '') === 'continue reading');
-    if (step && nextArticlePrompt && nextArticle.length === 1 && !challengePending()) {
+    // Step 2+ may show a single Continue reading button without repeating
+    // the "Go to the next article" heading. Restrict by active 1–4 step,
+    // exact button label, unique control and absent human verification.
+    if (step && nextArticle.length === 1 && !challengePending()) {
       const candidate = nextArticle[0];
       if (candidate.tagName === 'A' && !safeUrl(candidate.getAttribute('href') || '')) {
         show('Lootlog sonraki makale bağlantısı güvenli bir HTTPS adresi değil; otomatik açılmıyor.');
@@ -680,8 +683,8 @@
       if (Date.now() - lastAction >= 1200) click(candidate);
       return true;
     }
-    if (nextArticlePrompt && nextArticle.length !== 1) {
-      show('Sonraki makale aşaması algılandı ancak tek bir Continue reading düğmesi bulunamadı.');
+    if (step && (nextArticlePrompt || nextArticle.length > 0) && nextArticle.length !== 1) {
+      show('Lootlog Continue reading aşaması belirsiz; tek bir etkin düğme bulunamadı.');
       return true;
     }
     // Within any step, Verify changes to Verify reading without changing the step number.
