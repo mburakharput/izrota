@@ -652,7 +652,7 @@
         /^verify$/i.test((element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     const reading = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]')]
       .filter(element => usable(element) && /^verify reading$/i.test(
-        (element.textContent || element.value || '').replace(/\\s+/g, ' ').trim()));
+        (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     const readingPrompt = /continue reading/i.test(text) &&
       /click to verify you(?:'|’)?re reading this article/i.test(text);
     // Step 1 changes from Verify to Verify reading without changing "Step 1 of 4".
