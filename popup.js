@@ -4,7 +4,7 @@ const add = document.getElementById('add');
 let enabled = true, tab;
 const psaPath = /^\/(?:tv-show|movie|movies)\/[^/]+\/?$/i;
 const psaGoto = /^\/goto\//i;
-const psaSite = url => /^psa\./i.test(url.hostname) || psaPath.test(url.pathname) || psaGoto.test(url.pathname);
+const psaSite = url => ['psa.wf', 'psa.rip', 'psarips.is'].includes(url.hostname) || /^psa\./i.test(url.hostname) || psaPath.test(url.pathname) || psaGoto.test(url.pathname);
 const psaId = host => 'psa-site-' + host.replace(/[^a-z0-9-]/gi, '-');
 function paint() { toggle.textContent = enabled ? 'Duraklat' : 'Etkinleştir'; toggle.disabled = false; document.body.dataset.enabled=String(enabled); document.getElementById('activity').textContent=enabled?'İzrota etkin':'Duraklatıldı'; }
 async function refresh() {
@@ -20,7 +20,7 @@ async function refresh() {
     add.disabled = url.protocol !== 'https:';
     if (psaSite(url)) {
       const registered = await chrome.scripting.getRegisteredContentScripts();
-      const installed = ['psa.wf', 'psa.rip'].includes(url.hostname) || registered.some(script => script.id === psaId(url.hostname) + '-catalog');
+      const installed = ['psa.wf', 'psa.rip', 'psarips.is'].includes(url.hostname) || registered.some(script => script.id === psaId(url.hostname) + '-catalog');
       add.hidden = installed;
       if (!installed) status.textContent = 'Bu PSA adresinde İzrota henüz etkin değil. Bu sitede de etkinleştir düğmesine bas.';
       if (!installed) return;
