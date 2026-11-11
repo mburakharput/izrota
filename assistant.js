@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-article16';
+  const assistantBuild = '2.3.8-lootlog-steps17';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -645,7 +645,8 @@
   function lootlogVerificationStep() {
     if (location.hostname !== 'blog.lootlog.online') return false;
     const text = (document.body?.innerText || '').slice(0, 6000);
-    const step = /\bstep\s+1\s+(?:of|\/)\s*4\b/i.test(text);
+    const stepMatch = text.match(/\bstep\s+([1-4])\s+(?:of|\/)\s*4\b/i);
+    const step = stepMatch ? Number(stepMatch[1]) : 0;
     const instruction = /click\s+(?:the\s+)?verify\s+button\s+first/i.test(text);
     const controls = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]')]
       .filter(element => usable(element) &&
@@ -655,8 +656,8 @@
         (element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
     const readingPrompt = /continue reading/i.test(text) &&
       /click to verify you(?:'|’)?re reading this article/i.test(text);
-    // After Verify reading, Lootlog presents a distinct article navigation card
-    // while the heading can still say Step 1 of 4. Match that card explicitly.
+    // Each Lootlog step may repeat the same three-button UI without changing the
+    // step number until the article navigation completes.
     const nextArticlePrompt = /go to the next article/i.test(text);
     const nextArticle = [...document.querySelectorAll('a[href], button, [role="button"]')]
       .filter(element => usable(element) &&
@@ -683,7 +684,7 @@
       show('Sonraki makale aşaması algılandı ancak tek bir Continue reading düğmesi bulunamadı.');
       return true;
     }
-    // Step 1 changes from Verify to Verify reading without changing "Step 1 of 4".
+    // Within any step, Verify changes to Verify reading without changing the step number.
     // Treat a replaced prior button as a new UI state, not a click retry.
     if (step && readingPrompt && reading.length === 1 && !challengePending()) {
       const candidate = reading[0];
@@ -702,7 +703,7 @@
       return true;
     }
     if (!controls.length && !reading.length) return false;
-    // Only the user-observed shortlink Step 1/4 action.
+    // Only the observed Lootlog four-step shortlink flow; no generic Verify clicks.
     if (challengePending() || !step || !instruction || controls.length !== 1) {
       show('Lootlog doğrulama adımı belirsiz; bu düğmeyi kendin kontrol et.');
       return true;
