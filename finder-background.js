@@ -43,7 +43,7 @@
       if (origin.protocol !== 'https:' || !PsaFinderCore.supportedPath(origin.pathname)) throw new Error('Arama yalnızca etkinleştirilmiş film / dizi sayfasında çalışır.');
       // Additional PSA domains are trusted ONLY after the user explicitly grants
       // origin permission and registers the PSA-specific content script for it.
-      if (!['psa.wf', 'psa.rip'].includes(origin.hostname)) {
+      if (!['psa.wf', 'psa.rip', 'psarips.is'].includes(origin.hostname)) {
         const match = 'https://' + origin.hostname + '/*';
         const [permitted, registered] = await Promise.all([
           chrome.permissions.contains({origins: [match]}),
