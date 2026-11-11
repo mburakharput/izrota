@@ -101,7 +101,7 @@
         "https://toolkit.inshorturl.com/*",
         "https://*.srnky.com/*",
         "https://premium.hairmova.com/*",
-        "https://blog.lootlog.online/*"
+        "https://*.lootlog.online/*"
       ],
       "js": [
         "page-bridge.js"
@@ -145,7 +145,7 @@
         "https://toolkit.inshorturl.com/*",
         "https://*.srnky.com/*",
         "https://premium.hairmova.com/*",
-        "https://blog.lootlog.online/*"
+        "https://*.lootlog.online/*"
       ],
       "js": [
         "ui.js",
