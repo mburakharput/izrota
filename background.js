@@ -163,7 +163,7 @@ function domainMatchesPattern(host, pattern) {
   return host === mask;
 }
 async function isRedirectHost(host) {
-  if (host === FINAL_HOST || host === 'psa.rip' || host === 'psa.wf') return true;
+  if (host === FINAL_HOST || host === 'psa.rip' || host === 'psa.wf' || host === 'psarips.is') return true;
   const fixed = chrome.runtime.getManifest().content_scripts || [];
   if (fixed.some(entry => entry.js?.includes('assistant.js') &&
     entry.matches?.some(mask => domainMatchesPattern(host, mask)))) return true;
