@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-verify14';
+  const assistantBuild = '2.3.8-lootlog-reading15';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -650,11 +650,30 @@
     const controls = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]')]
       .filter(element => usable(element) &&
         /^verify$/i.test((element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
-    if (!controls.length) return false;
-    // Only the user-observed shortlink Step 1/4 action. Never assume a generic
-    // Verify button is human verification, or click external advertising links.
+    const reading = [...document.querySelectorAll('button, input[type="button"], input[type="submit"], [role="button"]')]
+      .filter(element => usable(element) && /^verify reading$/i.test(
+        (element.textContent || element.value || '').replace(/\\s+/g, ' ').trim()));
+    const readingPrompt = /continue reading/i.test(text) &&
+      /click to verify you(?:'|’)?re reading this article/i.test(text);
+    // Step 1 changes from Verify to Verify reading without changing "Step 1 of 4".
+    // Treat a replaced prior button as a new UI state, not a click retry.
+    if (step && readingPrompt && reading.length === 1 && !challengePending()) {
+      const candidate = reading[0];
+      if (document.visibilityState !== 'visible') {
+        show('Lootlog Verify reading hazır; sekme görünür olduğunda devam edilecek.');
+        return true;
+      }
+      if (pendingClick?.stage === currentStage && pendingClick.element !== candidate &&
+          !pendingClick.element?.isConnected && Date.now() - pendingClick.time >= 1200) {
+        pendingClick = null;
+      }
+      if (Date.now() - lastAction >= 1200) click(candidate);
+      return true;
+    }
+    if (!controls.length && !reading.length) return false;
+    // Only the user-observed shortlink Step 1/4 action.
     if (challengePending() || !step || !instruction || controls.length !== 1) {
-      show('Verify düğmesi bulundu ancak güvenli normal aşama doğrulanamadı; kullanıcı kontrolü gerekiyor.');
+      show('Lootlog doğrulama adımı belirsiz; bu düğmeyi kendin kontrol et.');
       return true;
     }
     if (document.visibilityState !== 'visible') {
