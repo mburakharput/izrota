@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-subdomains20';
+  const assistantBuild = '2.3.8-lootlog-target21';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -660,10 +660,24 @@
     // text). Select by the nearest visible "Go to the next article" card,
     // rather than requiring the entire page to have exactly one matching item.
     const nextArticlePrompt = /go to the next article/i.test(text);
-    const readingActions = [...document.querySelectorAll('a[href], button, input[type="button"], input[type="submit"], [role="button"]')]
-      .filter(element => usable(element) &&
-        /^continue reading(?:\s*[→➜»›])?$/i.test(
-          (element.innerText || element.textContent || element.value || '').replace(/\s+/g, ' ').trim()));
+    // Text can live in a child span/svg label while its parent handles clicks.
+    // Resolve the nearest real interactive ancestor and deduplicate it.
+    const isContinueReading = value => /^continue\s+reading(?:\s*[→➜»›])?$/i.test(
+      (value || '').replace(/\s+/g, ' ').trim());
+    const clickable = 'a[href], button, input[type="button"], input[type="submit"], [role="button"], [onclick]';
+    const matches = new Set();
+    for (const element of document.querySelectorAll(clickable)) {
+      const label = element.getAttribute('aria-label') || element.innerText ||
+        element.textContent || element.value || '';
+      if (usable(element) && isContinueReading(label)) matches.add(element);
+    }
+    const textLabels = [...document.querySelectorAll('span, strong, b, em, small, div')];
+    for (const labelNode of textLabels) {
+      if (!isContinueReading(labelNode.innerText || labelNode.textContent || '')) continue;
+      const target = labelNode.closest(clickable);
+      if (target && usable(target)) matches.add(target);
+    }
+    const readingActions = [...matches];
     const actionCard = element => {
       let parent = element.parentElement;
       for (let depth = 0; parent && depth < 7; depth++, parent = parent.parentElement) {
@@ -674,8 +688,7 @@
     };
     const withinCard = readingActions.filter(element => actionCard(element));
     const nextArticle = withinCard.length ? withinCard : readingActions;
-    if (step && nextArticle.length === 1 && !challengePending() &&
-        (nextArticlePrompt || withinCard.length === 1)) {
+    if (step && nextArticle.length === 1 && !challengePending()) {
       const candidate = nextArticle[0];
       if (candidate.tagName === 'A' && !safeUrl(candidate.getAttribute('href') || '')) {
         show('Lootlog sonraki makale bağlantısı güvenli bir HTTPS adresi değil; otomatik açılmıyor.');
@@ -699,8 +712,10 @@
         return true;
       }
       const count = nextArticle.length;
-      show('Lootlog sonraki makale adımı: ' + count +
-        ' uygun Continue reading öğesi bulundu. Tek hedef seçilemiyorsa işlem durduruldu.');
+      show('Lootlog Continue reading: ' + count +
+        ' tıklanabilir aday bulundu (toplam etiket: ' +
+        textLabels.filter(el => isContinueReading(el.innerText || el.textContent || '')).length +
+        '). Tek hedef bulunamazsa otomatik işlem yapılmaz.');
       return true;
     }
     // Within any step, Verify changes to Verify reading without changing the step number.
