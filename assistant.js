@@ -38,7 +38,7 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-card19';
+  const assistantBuild = '2.3.8-lootlog-subdomains20';
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -643,7 +643,7 @@
     return null;
   }
   function lootlogVerificationStep() {
-    if (location.hostname !== 'blog.lootlog.online') return false;
+    if (!belongs(location.hostname, 'lootlog.online')) return false;
     const text = (document.body?.innerText || '').slice(0, 6000);
     const stepMatch = text.match(/\bstep\s+([1-4])\s+(?:of|\/)\s*4\b/i);
     const step = stepMatch ? Number(stepMatch[1]) : 0;
