@@ -664,7 +664,10 @@
         return true;
       }
       if (pendingClick?.stage === currentStage && pendingClick.element !== candidate &&
-          !pendingClick.element?.isConnected && Date.now() - pendingClick.time >= 1200) {
+          /^verify\|/.test(clicked.get(pendingClick.element)?.signature || '') &&
+          Date.now() - pendingClick.time >= 1200) {
+        // The explicit "Continue reading" panel is evidence of a distinct
+        // stage even when the original Verify button remains in the DOM.
         pendingClick = null;
       }
       if (Date.now() - lastAction >= 1200) click(candidate);
