@@ -1,5 +1,5 @@
 (() => {
-  if (['psa.wf', 'psa.rip'].includes(location.hostname) && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
+  if (['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname) && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
   if (globalThis.__psaAssistantV1) return;
   globalThis.__psaAssistantV1 = true;
   let enabled = false, ready = false, panel, statusText, toggle, hidden = false;
@@ -827,7 +827,7 @@
     if (lootlogVerificationStep()) return;
     if (Date.now() - lastAction < 1800) return;
     if (exeygoReadyLink()) return;
-    if (['psa.wf', 'psa.rip'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
+    if (['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
         clicked.set(form, {signature: 'submitted'});
@@ -896,7 +896,7 @@
       show('Ayarlar okunamadı. Bağlantı yardımcısı yerel olarak çalışıyor.');
     }
     tick();
-    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip'].includes(location.hostname)) {
+    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname)) {
       chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer})
         .then(result => {
           if (result?.hops) chainHops = result.hops;
