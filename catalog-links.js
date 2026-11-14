@@ -12,6 +12,7 @@
   style.textContent += '.izrota-catalog-links a[data-izrota-service="imdb"],.izrota-catalog-links button[data-izrota-service="imdb"]{background:#f5c518!important;border-color:#d7a900!important;color:#111!important;font-weight:800!important}.izrota-catalog-links a[data-izrota-service="imdb"]:hover,.izrota-catalog-links button[data-izrota-service="imdb"]:hover{background:#e2b20d!important;color:#111!important}';
   style.textContent += '.izrota-catalog-links{position:relative!important;z-index:2147483000!important;pointer-events:auto!important}.izrota-catalog-links button{pointer-events:auto!important;position:relative!important;z-index:2147483001!important}.izrota-choices{position:fixed!important;z-index:2147483646!important;max-width:calc(100vw - 16px);max-height:min(340px,calc(100vh - 16px));box-sizing:border-box;pointer-events:auto!important}.izrota-choices *{pointer-events:auto!important}';
   style.textContent += 'dialog.izrota-choices::backdrop{background:rgba(0,0,0,.55)!important}';
+  style.textContent += '.izrota-choices .izrota-choice{align-items:flex-start;white-space:normal!important}.izrota-choices .izrota-choice span{display:block;white-space:normal!important;min-width:0;flex:1}.izrota-choices .izrota-choice strong{display:block;font-size:12px}';
   style.textContent += '.izrota-catalog-detail-toolbar{position:fixed!important;pointer-events:auto!important;isolation:isolate;z-index:2147483645!important}.izrota-catalog-detail-toolbar button{pointer-events:auto!important;cursor:pointer!important}';
   (document.head || document.documentElement).appendChild(style);
 
@@ -361,7 +362,20 @@
         const poster=document.createElement('img');
         if(show.image?.medium) {poster.src=show.image.medium;poster.alt='';poster.loading='lazy';}
         const details=document.createElement('span');
-        details.textContent=show.name+' ('+(show.premiered?.slice(0,4)||'Yıl bilinmiyor')+')';
+        const yearText = show.premiered?.slice(0,4) || 'Yıl bilinmiyor';
+        const country = show.network?.country?.name || show.webChannel?.country?.name || '';
+        const network = show.network?.name || show.webChannel?.name || '';
+        const synopsis = (show.summary || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g,' ').trim();
+        const titleLine = document.createElement('strong');
+        titleLine.textContent = show.name + ' (' + yearText + ')';
+        details.append(titleLine);
+        if (type === 'tv') {
+          const context = document.createElement('small');
+          context.textContent = [network,country].filter(Boolean).join(' · ') +
+            (synopsis ? ' — ' + synopsis.slice(0,220) : '');
+          context.style.cssText = 'display:block;font-size:11px;line-height:1.4;white-space:normal;max-width:245px;margin-top:3px;color:#d5dfec';
+          details.append(context);
+        }
         option.append(poster,details);
         option.onclick=async()=>{
           const imdb=show.externals.imdb;
@@ -479,6 +493,14 @@
     window.addEventListener('resize', positionToolbar, {passive:true});
     loadingControls(wrap);
     const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
+    if (type === 'tv') {
+      // Page-wide metadata can belong to a different show (e.g. a sidebar).
+      // Until the content ID is verified against the actual episode/plot,
+      // prefer explicit candidate selection instead of an incorrect direct link.
+      completeControl(wrap, 'IMDb', null, title, type);
+      completeControl(wrap, 'TMDb', null, title, type);
+      return;
+    }
     (async () => {
       const data = currentPageDetails();
       let fallback = null;
@@ -518,6 +540,13 @@
       link.insertAdjacentElement('afterend',wrap);
       loadingControls(wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
+      if (type === 'tv') {
+        // A single exact-title result can still be the wrong television series.
+        // Do not silently promote title-only matches to verified external IDs.
+        completeControl(wrap, 'IMDb', null, title, type);
+        completeControl(wrap, 'TMDb', null, title, type);
+        return;
+      }
       Promise.resolve().then(async () => {
         const data = null;
         let fallback = null;
