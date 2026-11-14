@@ -214,8 +214,9 @@
 
   function tvmazeFallback(title, synopsis = '') {
     const {name, year} = catalogName(title);
-    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' + synopsis.slice(0,120);
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' + synopsis.slice(0,180);
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
+      if (!name || name.length > 140) return null;
       const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
       if (!response.ok) return null;
       const entries = await response.json();
@@ -223,24 +224,31 @@
         .replace(/&/g,' and ').replace(/[^a-z0-9]/gi,'').toLowerCase();
       const tokens = str => new Set((str || '').toLowerCase()
         .replace(/<[^>]*>/g, ' ').replace(/[^a-z0-9 ]/g, ' ')
-        .split(/\s+/).filter(word => word.length > 4 &&
-          !['there','their','these','about','which','where','after','while','being','through'].includes(word)));
-      const reference = tokens(synopsis);
+        .split(/\s+/).filter(word => word.length > 3 &&
+          !['that','with','from','this','then','their','these','about','which',
+            'where','after','while','being','through','into','only','over','have'].includes(word)));
       const candidates = entries.map(entry => entry.show).filter(show =>
-        norm(show.name) === norm(name) && (!year || Number((show.premiered || '').slice(0,4)) === year)
-        && /^tt\d+$/.test(show.externals?.imdb || '')
+        norm(show.name) === norm(name) &&
+        (!year || Number((show.premiered || '').slice(0,4)) === year) &&
+        /^tt\d+$/.test(show.externals?.imdb || '')
       );
-      if (candidates.length === 1) return {imdb:candidates[0].externals.imdb,tmdb:null};
-      // Ambiguous names: require a strong, uniquely best description match.
-      if (reference.size < 5) return null;
+      if (!candidates.length) return null;
+      const reference = tokens(synopsis);
+      // A sole same-name result is not verified: two different TV series may
+      // share a title. An explicit release year plus exactly one result is
+      // usable; otherwise require corroborating plot keywords.
+      if (reference.size < 5) {
+        return year && candidates.length === 1
+          ? {imdb:candidates[0].externals.imdb,tmdb:null} : null;
+      }
       const scored = candidates.map(show => {
         const words = tokens(show.summary || '');
         const matched = [...reference].filter(word => words.has(word)).length;
         return {show, matched, score: matched / reference.size};
-      }).sort((a,b) => b.score-a.score);
+      }).sort((a,b) => b.matched-a.matched || b.score-a.score);
       const best = scored[0], next = scored[1];
-      if (!best || best.matched < 3 || best.score < 0.35 ||
-          (next && best.matched - next.matched < 3)) return null;
+      if (!best || best.matched < 3 || best.score < 0.3 ||
+          (next && best.matched - next.matched < 2)) return null;
       return {imdb:best.show.externals.imdb,tmdb:null};
     }));
     return tmdbCache.get(key);
@@ -493,21 +501,16 @@
     window.addEventListener('resize', positionToolbar, {passive:true});
     loadingControls(wrap);
     const type = /^\/tv-show\//i.test(location.pathname) ? 'tv' : 'movie';
-    if (type === 'tv') {
-      // Page-wide metadata can belong to a different show (e.g. a sidebar).
-      // Until the content ID is verified against the actual episode/plot,
-      // prefer explicit candidate selection instead of an incorrect direct link.
-      completeControl(wrap, 'IMDb', null, title, type);
-      completeControl(wrap, 'TMDb', null, title, type);
-      return;
-    }
     (async () => {
-      const data = currentPageDetails();
+      // Page-wide IDs can belong to related titles/sidebars. For TV, require
+      // a match corroborated by the page synopsis (or explicit release year).
+      const data = type === 'tv' ? null : currentPageDetails();
       let fallback = null;
-      if (!data?.imdb) fallback = await titleFallback(title, type).catch(() => null);
-      if (!data?.imdb && !fallback && type === 'tv') {
+      if (type === 'tv') {
         const synopsis = document.querySelector('.entry-content p,article p,.post-content p')?.textContent?.trim() || '';
         fallback = await tvmazeFallback(title, synopsis).catch(() => null);
+      } else if (!data?.imdb) {
+        fallback = await titleFallback(title, type).catch(() => null);
       }
       if (!wrap.isConnected) return;
       const imdb = data?.imdb || fallback?.imdb;
@@ -540,21 +543,15 @@
       link.insertAdjacentElement('afterend',wrap);
       loadingControls(wrap);
       const type = /^\/tv-show\//i.test(url.pathname) ? 'tv' : 'movie';
-      if (type === 'tv') {
-        // A single exact-title result can still be the wrong television series.
-        // Do not silently promote title-only matches to verified external IDs.
-        completeControl(wrap, 'IMDb', null, title, type);
-        completeControl(wrap, 'TMDb', null, title, type);
-        return;
-      }
       Promise.resolve().then(async () => {
         const data = null;
         let fallback = null;
-        if (!data?.imdb) fallback = await titleFallback(title,type);
-        if (!data?.imdb && !fallback && type === 'tv') {
+        if (type === 'tv') {
           const card = heading.closest('article,.post,.entry,.post-item,.blog-item') || heading.parentElement?.parentElement;
           const synopsis = card?.querySelector('.entry-content,.post-excerpt,.excerpt,.description,p')?.textContent?.trim() || '';
           fallback = await tvmazeFallback(title,synopsis);
+        } else {
+          fallback = await titleFallback(title,type);
         }
         const imdb = data?.imdb || fallback?.imdb;
         if (!wrap.isConnected) return;
