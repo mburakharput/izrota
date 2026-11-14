@@ -441,7 +441,7 @@
             details.textContent='Bu adayın TMDb kimliği bulunamadı.';
           }
         };
-        panel.append(option);
+        results.append(option);
       }
     }
     function put(source, shows) {
