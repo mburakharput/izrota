@@ -369,12 +369,12 @@
         // TVMaze search is incomplete for titles with original-language names
         // and some streaming productions. Union with Wikidata TV identifiers.
         const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
-        const query = 'SELECT DISTINCT ?imdb ?date ?id ?image WHERE { ' +
+        const query = 'SELECT DISTINCT ?imdb ?date ?id ?image ?description WHERE { ' +
           '?item wdt:P345 ?imdb; (rdfs:label|skos:altLabel) ?label. ' +
           'FILTER(LANG(?label)="en" && LCASE(STR(?label)) = LCASE("' + literal.toLowerCase() + '")) ' +
           'OPTIONAL { ?item wdt:P577 ?date. } ' +
           'OPTIONAL { ?item wdt:P4983 ?id. } ' +
-          'OPTIONAL { ?item wdt:P18 ?image. } } LIMIT 40';
+          'OPTIONAL { ?item wdt:P18 ?image. } OPTIONAL { ?item schema:description ?description. FILTER(LANG(?description)=\"en\") } } LIMIT 40';
         const [maze, wiki] = await Promise.allSettled([
           fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name))
             .then(async response => {
@@ -393,6 +393,7 @@
               return (data.results?.bindings || []).map(row => ({
                 name, premiered:row.date?.value || '', externals:{imdb:row.imdb?.value},
                 tmdbId:row.id?.value, image:{medium:row.image?.value || ''},
+                summary:row.description?.value || '',
                 source:'Wikidata'
               })).filter(show =>
                 /^tt\d+$/.test(show.externals.imdb || '') &&
@@ -412,6 +413,7 @@
           merged.set(show.externals.imdb, {
             ...show,
             tmdbId:existing?.tmdbId || show.tmdbId,
+            summary:show.summary || existing?.summary || '',
             image:show.image?.medium ? show.image : existing?.image,
             source:existing ? 'TVMaze + Wikidata' : 'TVMaze'
           });
