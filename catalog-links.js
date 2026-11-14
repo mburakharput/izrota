@@ -359,100 +359,37 @@
     dismiss.setAttribute('aria-label','Kapat');
     dismiss.onclick = close;
     header.append(label,dismiss);
-    try {
-      const {name,year} = catalogName(title);
-      let matches;
-      if (type === 'tv') {
-        const norm = str => (str || '').normalize('NFKD')
-          .replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and')
-          .replace(/[^a-z0-9]/gi,'').toLowerCase();
-        // TVMaze search is incomplete for titles with original-language names
-        // and some streaming productions. Union with Wikidata TV identifiers.
-        const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
-        const query = 'SELECT DISTINCT ?imdb ?date ?id ?image ?description WHERE { ' +
-          '?item wdt:P345 ?imdb; (rdfs:label|skos:altLabel) ?label. ' +
-          'FILTER(LANG(?label)="en" && LCASE(STR(?label)) = LCASE("' + literal.toLowerCase() + '")) ' +
-          'OPTIONAL { ?item wdt:P577 ?date. } ' +
-          'OPTIONAL { ?item wdt:P4983 ?id. } ' +
-          'OPTIONAL { ?item wdt:P18 ?image. } OPTIONAL { ?item schema:description ?description. FILTER(LANG(?description)=\"en\") } } LIMIT 40';
-        const [maze, wiki] = await Promise.allSettled([
-          fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name))
-            .then(async response => {
-              if (!response.ok) throw Error('TVMaze kullanılamıyor');
-              const data = await response.json();
-              return data.map(entry => entry.show).filter(show =>
-                norm(show.name) === norm(name) &&
-                (!year || Number((show.premiered || '').slice(0,4)) === year) &&
-                /^tt\d+$/.test(show.externals?.imdb || ''));
-            }),
-          fetch('https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query),
-            {headers:{Accept:'application/sparql-results+json'}})
-            .then(async response => {
-              if (!response.ok) throw Error('Wikidata kullanılamıyor');
-              const data = await response.json();
-              return (data.results?.bindings || []).map(row => ({
-                name, premiered:row.date?.value || '', externals:{imdb:row.imdb?.value},
-                tmdbId:row.id?.value, image:{medium:row.image?.value || ''},
-                summary:row.description?.value || '',
-                source:'Wikidata'
-              })).filter(show =>
-                /^tt\d+$/.test(show.externals.imdb || '') &&
-                (!show.tmdbId || /^\d+$/.test(show.tmdbId)) &&
-                (!year || Number((show.premiered || '').slice(0,4)) === year));
-            })
-        ]);
-        if (maze.status === 'rejected' && wiki.status === 'rejected') {
-          throw Error('Aday kaynaklarına ulaşılamadı');
-        }
-        const merged = new Map();
-        for (const show of wiki.status === 'fulfilled' ? wiki.value : []) {
-          merged.set(show.externals.imdb, show);
-        }
-        for (const show of maze.status === 'fulfilled' ? maze.value : []) {
-          const existing = merged.get(show.externals.imdb);
-          merged.set(show.externals.imdb, {
-            ...show,
-            tmdbId:existing?.tmdbId || show.tmdbId,
-            summary:show.summary || existing?.summary || '',
-            image:show.image?.medium ? show.image : existing?.image,
-            source:existing ? 'TVMaze + Wikidata' : 'TVMaze'
-          });
-        }
-        matches = [...merged.values()].slice(0,16);
+    const {name, year} = catalogName(title);
+    const findAll = document.createElement('a');
+    findAll.href = service === 'IMDb'
+      ? 'https://www.imdb.com/find/?q=' + encodeURIComponent(name) + '&s=tt'
+      : 'https://www.themoviedb.org/search?query=' + encodeURIComponent(name);
+    findAll.target = '_blank';
+    findAll.rel = 'noopener noreferrer';
+    findAll.textContent = service === 'IMDb'
+      ? 'IMDb’de tüm sonuçları ara' : 'TMDb’de tüm sonuçları ara';
+    findAll.style.cssText = 'display:block;margin:8px 0;padding:8px;background:#28466a;color:white;text-align:center;border-radius:6px;font:600 12px system-ui;text-decoration:none';
+    const status = document.createElement('p');
+    status.style.cssText = 'font-size:12px;color:#c8d8eb;margin:6px 0';
+    const results = document.createElement('div');
+    panel.replaceChildren(header,findAll,status,results);
+    const candidates = new Map();
+    const pending = new Set();
+    const failures = new Set();
+    function updateResults() {
+      if (!panel.isConnected) return;
+      const matches = [...candidates.values()].slice(0,16);
+      results.replaceChildren();
+      if (matches.length) {
+        status.textContent = pending.size
+          ? matches.length + ' aday bulundu. Diğer kaynak kontrol ediliyor…'
+          : matches.length + ' aday bulundu.';
       } else {
-        const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
-        const query = 'SELECT DISTINCT ?imdb ?id ?date ?image WHERE { ?item rdfs:label "'+literal+
-          '"@en; wdt:P345 ?imdb; wdt:P4947 ?id. OPTIONAL { ?item wdt:P577 ?date. } OPTIONAL { ?item wdt:P18 ?image. } } LIMIT 30';
-        const response = await fetch('https://query.wikidata.org/sparql?format=json&query='+encodeURIComponent(query),
-          {headers:{Accept:'application/sparql-results+json'}});
-        if(!response.ok) throw Error('Adaylar yüklenemedi.');
-        const data = await response.json();
-        const rows = (data.results?.bindings || []).map(row => ({
-          imdb:row.imdb?.value,id:row.id?.value,date:row.date?.value,image:row.image?.value
-        })).filter(row => /^tt\d+$/.test(row.imdb||'') && /^\d+$/.test(row.id||'')
-          && (!year || Number((row.date||'').slice(0,4))===year));
-        matches = [...new Map(rows.map(row=>[row.imdb+':'+row.id,row])).values()]
-          .slice(0,8).map(row=>({name,premiered:row.date,externals:{imdb:row.imdb},
-            image:{medium:row.image},tmdbId:row.id}));
+        status.textContent = pending.size
+          ? 'Kaynaklar taranıyor… IMDb/TMDb araması hemen kullanılabilir.'
+          : 'Aday bulunamadı. Yukarıdaki arama bağlantısını kullanabilirsin.';
       }
-      panel.replaceChildren(header);
-      const findAll = document.createElement('a');
-      findAll.href = service === 'IMDb'
-        ? 'https://www.imdb.com/find/?q=' + encodeURIComponent(name) + '&s=tt'
-        : 'https://www.themoviedb.org/search?query=' + encodeURIComponent(name);
-      findAll.target = '_blank';
-      findAll.rel = 'noopener noreferrer';
-      findAll.textContent = service === 'IMDb'
-        ? 'IMDb’de tüm sonuçları ara'
-        : 'TMDb’de tüm sonuçları ara';
-      findAll.style.cssText = 'display:block;margin:8px 0;padding:8px;background:#28466a;color:white;text-align:center;border-radius:6px;font:600 12px system-ui;text-decoration:none';
-      panel.append(findAll);
-      if (!matches.length) {
-        const p=document.createElement('p');
-        p.textContent='Doğrulanabilir aday bulunamadı. Tüm sonuçları arayabilirsin.';
-        panel.append(p);
-        return;
-      }
+      if (!matches.length) return;
       for(const show of matches) {
         const option=document.createElement('button');
         option.type='button';
@@ -506,7 +443,117 @@
         };
         panel.append(option);
       }
-    }catch(e){panel.replaceChildren(header);const p=document.createElement('p');p.textContent='Adaylar yüklenemedi.';panel.append(p);}
+    }
+    function put(source, shows) {
+      if (!panel.isConnected) return;
+      for (const show of shows) {
+        const id = show?.externals?.imdb;
+        if (!/^tt\d+$/.test(id || '')) continue;
+        const old = candidates.get(id);
+        if (!old) candidates.set(id, show);
+        else {
+          candidates.set(id, {
+            ...old, ...show,
+            summary:show.summary || old.summary || '',
+            tmdbId:show.tmdbId || old.tmdbId,
+            image:show.image?.medium ? show.image : old.image,
+            source:'TVMaze + Wikidata'
+          });
+        }
+      }
+      updateResults();
+    }
+    async function bounded(url, timeoutMs, options = {}) {
+      const controller = new AbortController();
+      let timer;
+      try {
+        return await Promise.race([
+          fetch(url,{...options,signal:controller.signal}),
+          new Promise((_,reject) => {
+            timer = setTimeout(() => {
+              controller.abort();
+              reject(new Error('Zaman aşımı'));
+            },timeoutMs);
+          })
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    async function runSource(id, job) {
+      pending.add(id);
+      updateResults();
+      try { put(id, await job()); }
+      catch { failures.add(id); }
+      finally {
+        pending.delete(id);
+        if (panel.isConnected) {
+          updateResults();
+          if (!pending.size && failures.size) {
+            status.textContent += ' Bazı kaynaklar yanıt vermedi.';
+          }
+        }
+      }
+    }
+    if (type === 'tv') {
+      const norm = str => (str || '').normalize('NFKD')
+        .replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and')
+        .replace(/[^a-z0-9]/gi,'').toLowerCase();
+      const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
+      const query = 'SELECT DISTINCT ?imdb ?date ?id ?image ?description WHERE { ' +
+        '?item wdt:P345 ?imdb; (rdfs:label|skos:altLabel) ?label. ' +
+        'FILTER(LANG(?label)="en" && LCASE(STR(?label)) = LCASE("' + literal.toLowerCase() + '")) ' +
+        'OPTIONAL { ?item wdt:P577 ?date. } ' +
+        'OPTIONAL { ?item wdt:P4983 ?id. } ' +
+        'OPTIONAL { ?item wdt:P18 ?image. } ' +
+        'OPTIONAL { ?item schema:description ?description. FILTER(LANG(?description)="en") } } LIMIT 40';
+      // Start both simultaneously, never wait for the slowest service to display
+      // already available options. Each request has its own hard deadline.
+      void runSource('TVMaze', async () => {
+        const response = await bounded(
+          'https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name), 3500);
+        if (!response.ok) throw Error('TVMaze');
+        const rows = await response.json();
+        return rows.map(entry => entry.show).filter(show =>
+          norm(show.name) === norm(name) &&
+          (!year || Number((show.premiered || '').slice(0,4)) === year) &&
+          /^tt\d+$/.test(show.externals?.imdb || ''));
+      });
+      void runSource('Wikidata', async () => {
+        const response = await bounded(
+          'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query),
+          6000, {headers:{Accept:'application/sparql-results+json'}});
+        if (!response.ok) throw Error('Wikidata');
+        const data = await response.json();
+        return (data.results?.bindings || []).map(row => ({
+          name,premiered:row.date?.value || '',externals:{imdb:row.imdb?.value},
+          tmdbId:row.id?.value,image:{medium:row.image?.value || ''},
+          summary:row.description?.value || '',source:'Wikidata'
+        })).filter(show =>
+          /^tt\d+$/.test(show.externals.imdb || '') &&
+          (!show.tmdbId || /^\d+$/.test(show.tmdbId)) &&
+          (!year || Number((show.premiered || '').slice(0,4)) === year));
+      });
+    } else {
+      void runSource('Wikidata', async () => {
+        const literal = name.replace(/\\/g,'\\\\').replace(/"/g,'\\"').replace(/\n/g,' ');
+        const query = 'SELECT DISTINCT ?imdb ?id ?date ?image WHERE { ?item rdfs:label "' +
+          literal + '"@en; wdt:P345 ?imdb; wdt:P4947 ?id. ' +
+          'OPTIONAL { ?item wdt:P577 ?date. } OPTIONAL { ?item wdt:P18 ?image. } } LIMIT 30';
+        const response = await bounded(
+          'https://query.wikidata.org/sparql?format=json&query=' + encodeURIComponent(query),
+          6000,{headers:{Accept:'application/sparql-results+json'}});
+        if (!response.ok) throw Error('Wikidata');
+        const data = await response.json();
+        return (data.results?.bindings || []).map(row => ({
+          name,premiered:row.date?.value || '',externals:{imdb:row.imdb?.value},
+          tmdbId:row.id?.value,image:{medium:row.image?.value || ''},source:'Wikidata'
+        })).filter(show =>
+          /^tt\d+$/.test(show.externals.imdb || '') &&
+          /^\d+$/.test(show.tmdbId || '') &&
+          (!year || Number((show.premiered || '').slice(0,4)) === year));
+      });
+    }
   }
   function addPicker(wrap,name,title,type) {
     const button=document.createElement('button');
