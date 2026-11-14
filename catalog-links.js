@@ -212,9 +212,13 @@
     return tmdbCache.get(key);
   }
 
-  function tvmazeFallback(title, synopsis = '') {
+  function tvmazeFallback(title, synopsis = '', episodeHint = null) {
     const {name, year} = catalogName(title);
-    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' + synopsis.slice(0,180);
+    const season = Number(episodeHint?.season) || 0;
+    const episode = Number(episodeHint?.episode) || 0;
+    const posted = /^\d{4}-\d{2}-\d{2}$/.test(episodeHint?.date || '') ? episodeHint.date : '';
+    const key = 'tvmaze:' + name.toLowerCase() + ':' + (year || '') + ':' +
+      synopsis.slice(0,180) + ':' + season + ':' + episode + ':' + posted;
     if (!tmdbCache.has(key)) tmdbCache.set(key, limit(async () => {
       if (!name || name.length > 140) return null;
       const response = await fetch('https://api.tvmaze.com/search/shows?q=' + encodeURIComponent(name));
@@ -234,22 +238,43 @@
       );
       if (!candidates.length) return null;
       const reference = tokens(synopsis);
-      // A sole same-name result is not verified: two different TV series may
-      // share a title. An explicit release year plus exactly one result is
-      // usable; otherwise require corroborating plot keywords.
-      if (reference.size < 5) {
-        return year && candidates.length === 1
-          ? {imdb:candidates[0].externals.imdb,tmdb:null} : null;
-      }
       const scored = candidates.map(show => {
         const words = tokens(show.summary || '');
         const matched = [...reference].filter(word => words.has(word)).length;
-        return {show, matched, score: matched / reference.size};
+        return {show,matched,score:reference.size ? matched / reference.size : 0};
       }).sort((a,b) => b.matched-a.matched || b.score-a.score);
       const best = scored[0], next = scored[1];
-      if (!best || best.matched < 3 || best.score < 0.3 ||
-          (next && best.matched - next.matched < 2)) return null;
-      return {imdb:best.show.externals.imdb,tmdb:null};
+      if (reference.size >= 5 && best?.matched >= 3 && best.score >= 0.3 &&
+          (!next || best.matched - next.matched >= 2)) {
+        return {imdb:best.show.externals.imdb,tmdb:null};
+      }
+      if (year && candidates.length === 1) {
+        return {imdb:candidates[0].externals.imdb,tmdb:null};
+      }
+      // The article card often provides an SxxExx token and posting date,
+      // while its excerpt describes an episode, not the series synopsis.
+      // Cross-check the actual episode airdate against the card date.
+      if (!(season >= 1 && episode >= 1 && posted && candidates.length <= 8)) return null;
+      const postedMs = Date.parse(posted + 'T00:00:00Z');
+      if (!Number.isFinite(postedMs)) return null;
+      const viable = await Promise.all(candidates.map(async show => {
+        if (!Number.isSafeInteger(show.id) || show.id <= 0) return null;
+        try {
+          const reply = await fetch('https://api.tvmaze.com/shows/' + show.id + '/episodes');
+          if (!reply.ok) return null;
+          const episodes = await reply.json();
+          const matched = Array.isArray(episodes) && episodes.find(item =>
+            item.season === season && item.number === episode &&
+            /^\d{4}-\d{2}-\d{2}$/.test(item.airdate || ''));
+          if (!matched) return null;
+          const deltaDays = (postedMs - Date.parse(matched.airdate + 'T00:00:00Z')) / 86400000;
+          // Article posting may lag broadcast, but a 1990s series must never
+          // become an exact match for a current-season upload.
+          return deltaDays >= -14 && deltaDays <= 90 ? show : null;
+        } catch { return null; }
+      }));
+      const verified = viable.filter(Boolean);
+      return verified.length === 1 ? {imdb:verified[0].externals.imdb,tmdb:null} : null;
     }));
     return tmdbCache.get(key);
   }
@@ -549,7 +574,11 @@
         if (type === 'tv') {
           const card = heading.closest('article,.post,.entry,.post-item,.blog-item') || heading.parentElement?.parentElement;
           const synopsis = card?.querySelector('.entry-content,.post-excerpt,.excerpt,.description,p')?.textContent?.trim() || '';
-          fallback = await tvmazeFallback(title,synopsis);
+          const cardText = card?.textContent || '';
+          const ep = cardText.match(/\bS(\d{1,2})\s*E(\d{1,2})\b/i);
+          const posted = cardText.match(/\b20\d{2}-\d{2}-\d{2}\b/);
+          const hint = ep ? {season:Number(ep[1]),episode:Number(ep[2]),date:posted?.[0] || ''} : null;
+          fallback = await tvmazeFallback(title,synopsis,hint);
         } else {
           fallback = await titleFallback(title,type);
         }
