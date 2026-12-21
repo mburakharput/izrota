@@ -40,7 +40,19 @@
     if (!['FINDER_SEARCH', 'FINDER_POST', 'FINDER_TORRENTS'].includes(message?.type) || sender.frameId !== 0 || !sender.tab) return;
     (async () => {
       const origin = new URL(sender.url);
-      if (origin.protocol !== 'https:' || origin.hostname !== 'psa.wf' || !PsaFinderCore.supportedPath(origin.pathname)) throw new Error('Arama yalnızca PSA film / dizi sayfasında çalışır.');
+      if (origin.protocol !== 'https:' || !PsaFinderCore.supportedPath(origin.pathname)) throw new Error('Arama yalnızca etkinleştirilmiş film / dizi sayfasında çalışır.');
+      // Additional PSA domains are trusted ONLY after the user explicitly grants
+      // origin permission and registers the PSA-specific content script for it.
+      if (!['psa.wf', 'psa.rip', 'psarips.is'].includes(origin.hostname)) {
+        const match = 'https://' + origin.hostname + '/*';
+        const [permitted, registered] = await Promise.all([
+          chrome.permissions.contains({origins: [match]}),
+          chrome.scripting.getRegisteredContentScripts()
+        ]);
+        if (!permitted || !registered.some(script => script.id === 'psa-site-' + origin.hostname.replace(/[^a-z0-9-]/gi, '-') + '-finder' && script.matches?.includes(match))) {
+          throw new Error('Bu alan adı için İzrota menüsünden Bu sitede de etkinleştir seçeneğini kullan.');
+        }
+      }
       const {enabled = true} = await chrome.storage.local.get('enabled');
       if (!enabled) throw new Error('Asistan duraklatılmış.');
       const wanted = PsaFinderCore.parse(message.release);

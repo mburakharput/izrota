@@ -4,3 +4,5 @@
 @media(max-width:330px){.brandbar{padding:20px 16px 16px}main{padding:0 12px}.status-card{padding:14px}.action{font-size:11px;padding:10px}.brandbar h1{font-size:23px}}
 @media(prefers-color-scheme:dark){:root{--ink:#e3eee8;--muted:#adbfba;--paper:#152726;--bg:#10201f;--line:#35504a;--accent:#83e0bc;--wash:#24473d;color-scheme:dark}.primary{color:#102d32}.primary:hover:not(:disabled){background:#a3ecd1}.status-card{box-shadow:0 4px 16px #0002}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.popup-blocker{display:grid;gap:7px}.popup-blocker .guide{padding:0 4px;margin:0}.popup-blocker .guide .action{width:100%;min-height:34px;margin:5px 0;font-size:11px}.popup-blocker .guide p{padding:4px 0}.popup-blocker .auto-setting small{max-width:250px;line-height:1.4}

@@ -1,89 +1,59 @@
-<img src="icons/logo.svg" alt="İzrota logosu" width="80" height="80">
+<p align="center">
+  <img src="icons/logo.svg" alt="İzrota Logo" width="96" height="96" />
+</p>
 
-# İzrota
+<h1 align="center">İzrota</h1>
 
-**Bölümden bağlantıya.**
+<p align="center">
+  <strong>Bölümden bağlantıya. — Film ve dizi sayfalarında sürüm adını okuyarak alternatif dosya, sezon parçası ve torrent bağlantılarını arayan Microsoft Edge eklentisi.</strong>
+</p>
 
-İzrota, PSA film ve dizi sayfalarında seçtiğin sürümün adını okuyarak alternatif dosya ve torrent bağlantılarını arayan bir Microsoft Edge eklentisidir. Sonuçları indirme bağlantısının yanında gösterir.
+<p align="center">
+  <img src="https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white" alt="Manifest V3" />
+  <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/Browser-Microsoft%20Edge-0078D7?logo=microsoftedge&logoColor=white" alt="Microsoft Edge" />
+  <img src="https://img.shields.io/badge/License-MIT-indigo" alt="MIT License" />
+</p>
 
-**Güncel sürüm:** 2.3.0
+---
 
-Torrent sonuçları site adına göre ayrı, açılıp kapanan gruplarda gösterilir. Site adına tıklayarak o kaynaktan gelen sonuçları görebilirsin. Aynı torrent farklı sitelerde listeleniyorsa her sitenin grubunda yer alır.
+## Öne Çıkan Özellikler
 
-## Özellikler
+- **Film & Dizi Eşleştirme:** Film adı, yıl, kalite/sürüm veya dizi adı, sezon ve bölüm numarasına göre akıllı arama.
+- **Sezon Paketi & Eksik Parça Takibi:** `Part 1 / Part 2` ve numaralı arşiv parçalarını gruplama, bulunamayan parça numaralarını ayrıca gösterme.
+- **Kaynak Bazlı Gruplama:** ReleaseBB ve Knaben indekslerinden gelen magnet, `.torrent` ve dosya bağlantılarını site adına göre açılır/kapanır gruplarda listeleme.
+- **Hızlı Filtreler & Kontrol:** Tümü, Dosya, Torrent ve Aracı filtreleri; isteğe bağlı otomatik taramayı kapatıp tek düğmeyle elle arama.
+- **Uyumlu Arayüz:** Açık/koyu tema, dar alan uyumu, klavye kısayolları ve sonuçları gizle/göster desteği.
 
-- **Film araması:** Film adı, yıl, kalite ve sürüm bilgileriyle eşleştirme.
-- **Dizi araması:** Dizi adı, sezon ve bölüm numarasına göre arama.
-- **Sezon paketleri:** Part 1 / Part 2 ve numaralı arşiv parçalarını tanıma, gruplama ve bulunamayan parça numaralarını gösterme.
-- **Torrent seçenekleri:** Kaynakta bulunan magnet, `.torrent` ve torrent arama bağlantılarını ayrı etiketleme.
-- **İki kaynak:** ReleaseBB’deki paylaşım bağlantıları ve Knaben’in farklı torrent indekslerinden topladığı kayıtlar.
-- **Sonuç filtreleri:** Tümü, Dosya, Torrent ve Aracı seçenekleri.
-- **İsteğe bağlı otomatik tarama:** Otomatik aramayı kapatıp düğmeyle elle başlatma.
-- **Gizle / Göster:** Sonuçları yeni bir arama başlatmadan daraltıp açma.
-- **Uyumlu görünüm:** Dar alanlara uyum, açık/koyu tema ve klavyeyle kullanım.
-- **Yönlendirme yardımcısı:** Desteklenen sayfalarda mevcut hedef adresi bulma ve tanınan devam adımlarını takip etme.
+---
 
-## Kurulum
+## Kurulum (Microsoft Edge)
 
-1. Bu depoyu indir: **Code → Download ZIP**.
-2. ZIP dosyasını bir klasöre çıkar.
-3. Edge adres çubuğuna `edge://extensions` yaz.
-4. **Geliştirici modu** seçeneğini aç.
-5. **Paketlenmemiş öğe yükle / Load unpacked** düğmesine bas.
-6. İçinde `manifest.json` bulunan klasörü seç.
-7. Önceden açık PSA sayfalarını yenile.
+1. Bu depoyu indirin (`Code → Download ZIP`) ve bir klasöre çıkarın.
+2. Edge adres çubuğuna `edge://extensions` yazın.
+3. **Geliştirici modu (Developer mode)** seçeneğini açın.
+4. **Paketlenmemiş öğe yükle (Load unpacked)** düğmesine tıklayıp içinde `manifest.json` bulunan klasörü seçin.
+5. Açık olan sekmeleri yenileyin.
 
-Eklenti şu anda yerel klasörden yüklenir. Yükledikten sonra bu klasörü aynı yerde tut.
+---
 
-## Kullanım
+## Proje Yapısı
 
-1. PSA üzerinde bir film veya dizi sayfası aç.
-2. İstediğin bölümün, sezonun veya filmin kalite seçeneğini genişlet.
-3. **Download**, **Download Part** veya **TORRENT** bağlantısının yanında İzrota kartı görünür.
-4. Otomatik tarama açıksa arama başlar. Kapalıysa **Bağlantıları ara** düğmesine bas.
-5. Sonuçları türüne göre süz ve istediğin bağlantıyı aç.
+```text
+izrota/
+├── manifest.json          # Manifest V3 yapılandırması
+├── background.js          # Arka plan service worker
+├── finder-core.js         # Arama, eşleştirme ve parça ayrıştırma çekirdeği
+├── finder-background.js   # Çoklu kaynak sorgu yöneticisi
+├── finder.js / ui.js      # Sayfa içi sonuç paneli ve arayüz
+├── assistant.js           # Yönlendirme yardımcısı
+├── catalog-links.js       # Katalog ve harici bağlantı eşleştirme
+├── popup.html / popup.js  # Eklenti açılır penceresi ve ayarlar
+└── icons/                 # Logo ve simge dosyaları
+```
 
-### Ayarlar
+---
 
-Edge’in eklentiler menüsünden **İzrota**’yı aç:
+## Lisans
 
-| Ayar | İşlev |
-| --- | --- |
-| Otomatik tarama | Yeni açılan sürümler için aramanın kendiliğinden başlamasını açar veya kapatır. Tercihin kaydedilir. |
-| Duraklat / Etkinleştir | Asistanın çalışmasını genel olarak durdurur veya sürdürür. |
-| Bu sitede de etkinleştir | Destek kapsamı dışındaki bir site için erişim isteyerek genel yönlendirme yardımcısını açar. Uyumluluk siteye bağlıdır. |
-| Hatırlanan bağlantıları temizle | Cihazda saklanan yönlendirme eşleşmelerini temizler. |
-
-Karttaki **Gizle / Göster** düğmesi, mevcut sayfada sonuçları daraltıp açar. Sayfa yenilenince kart yeniden oluşturulur; otomatik tarama tercihi korunur.
-
-## Sonuçları nasıl okumalıyım?
-
-- **Sürüm eşleşmesi**, dosya adından çıkarılan bilgilerin eşleştiğini belirtir. Dosya içeriği veya bağlantının çalışması doğrulanmış sayılmaz.
-- **Alternatifler**, farklı kalite, grup, kurgu veya eksik dil bilgisi içerebilir.
-- **Aracı bağlantılar**, ek reklam veya doğrulama isteyen bir sayfaya gidebilir.
-- **Torrent araması**, bir arama sayfasına gider; doğrudan magnet veya `.torrent` bağlantısıyla aynı şey değildir.
-- **Paylaşan sayısı**, torrent kaynağının bildirdiği değerdir; zamanla değişebilir.
-- **Arşiv parçaları**, farklı yüklemeler arasında birbirini tamamlamayabilir. Aynı ad veya kesintisiz parça numaraları paket bütünlüğünü kanıtlamaz.
-
-## Gizlilik ve izinler
-
-Arama için film adı ve yılı veya dizi adı ve bölüm/sezon numarası **ReleaseBB** ve **Knaben** kaynaklarına gönderilir. Bu arama isteklerine tarayıcı oturum çerezleri eklenmez. Kaynakların kendi gizlilik politikaları geçerlidir.
-
-Tercihler cihazda saklanır. Hatırlanan yönlendirme eşleşmeleri en fazla **7 gün / 200 kayıt** tutulur ve menüden temizlenebilir. Arama yanıtları kısa süreli olarak eklentinin belleğinde önbelleğe alınabilir.
-
-Eklenti; ayarlar için depolama, seçili sekmede işlem yapmak için sekme ve betik erişimi, arama kaynakları için site erişimi kullanır. Ek site erişimi, **Bu sitede de etkinleştir** seçeneğiyle istenir.
-
-## Güncelleme ve sorun giderme
-
-Dosyaları güncelledikten sonra `edge://extensions` sayfasında İzrota kartındaki **Yenile ↻** düğmesine bas. Ardından açık PSA sayfasını da yenile.
-
-- **Extension context invalidated:** Sayfada önceki eklenti sürümü kalmıştır. Sayfayı `Ctrl+Shift+R` ile yenile veya sekmeyi yeniden aç.
-- **Sonuç bulunamadı:** Kaynak ilgili sürümü indekslememiş olabilir. Alternatifleri, **Kaynakta aç** veya **Web’de ara** bağlantılarını kontrol et.
-- **Robot doğrulaması:** Doğrulamayı kendin tamamla. Bazı sitelerde bekleme veya ek adımlar gerekebilir.
-- **Eklenti yüklenmiyor:** `manifest.json` dosyasının bulunduğu klasörü seç. Yedek klasörlerini eklenti klasörünün dışında tut.
-
-Bir sorun bildirirken sayfa adresini, seçilen sürüm adını, İzrota sürümünü ve hata mesajını paylaş. Çerez veya hesap bilgisi ekleme.
-
-## Sınırlar
-
-Sonuçlar kaynakların erişilebilirliğine ve indeks kapsamına bağlıdır. Her film, bölüm, indirme servisi veya torrent için eşleşme bulunması garanti edilmez. Torrent uygulaması ve dosya indirmeleri kullanıcının seçimiyle başlatılır.
+Bu proje [MIT Lisansı](LICENSE) altında lisanslanmıştır.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "İzrota — Bağlantı Asistanı",
-  "version": "2.3.7",
+  "version": "2.3.8",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -12,7 +12,8 @@
   "permissions": [
     "storage",
     "activeTab",
-    "scripting"
+    "scripting",
+    "tabs"
   ],
   "optional_host_permissions": [
     "https://*/*"
@@ -40,7 +41,9 @@
   "content_scripts": [
     {
       "matches": [
-        "https://psa.wf/*"
+        "https://psa.wf/*",
+        "https://psa.rip/*",
+        "https://psarips.is/*"
       ],
       "js": [
         "catalog-links.js"
@@ -50,8 +53,14 @@
     {
       "matches": [
         "https://psa.wf/tv-show/*",
+        "https://psa.rip/tv-show/*",
         "https://psa.wf/movie/*",
-        "https://psa.wf/movies/*"
+        "https://psa.rip/movie/*",
+        "https://psa.wf/movies/*",
+        "https://psa.rip/movies/*",
+        "https://psarips.is/tv-show/*",
+        "https://psarips.is/movie/*",
+        "https://psarips.is/movies/*"
       ],
       "js": [
         "ui.js",
@@ -72,10 +81,32 @@
         "https://*.oii.la/*",
         "https://get-to.link/*",
         "https://psa.wf/goto/*",
+        "https://psa.rip/goto/*",
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
-        "https://*.jobzhub.store/*"
+        "https://*.jobzhub.store/*",
+        "https://*.starkroboticsfrc.com/*",
+        "https://*.shrinkme.click/*",
+        "https://*.themezon.net/*",
+        "https://*.shrtslug.biz/*",
+        "https://*.digiztechno.com/*",
+        "https://*.tournguide.com/*",
+        "https://*.yrtourguide.com/*",
+        "https://*.techmize.net/*",
+        "https://*.technons.com/*",
+        "https://*.biovetro.net/*",
+        "https://*.dailyjobposting.xyz/*",
+        "https://product.hairmova.com/*",
+        "https://ai.jobars2.com/*",
+        "https://nytomorrow.com/*",
+        "https://clksz.com/*",
+        "https://oii.io/*",
+        "https://toolkit.inshorturl.com/*",
+        "https://*.srnky.com/*",
+        "https://premium.hairmova.com/*",
+        "https://*.lootlog.online/*",
+        "https://psarips.is/goto/*"
       ],
       "js": [
         "page-bridge.js"
@@ -95,10 +126,32 @@
         "https://*.oii.la/*",
         "https://get-to.link/*",
         "https://psa.wf/goto/*",
+        "https://psa.rip/goto/*",
         "https://*.mrproblogger.com/*",
         "https://*.fc.lc/*",
         "https://*.fc-lc.xyz/*",
-        "https://*.jobzhub.store/*"
+        "https://*.jobzhub.store/*",
+        "https://*.starkroboticsfrc.com/*",
+        "https://*.shrinkme.click/*",
+        "https://*.themezon.net/*",
+        "https://*.shrtslug.biz/*",
+        "https://*.digiztechno.com/*",
+        "https://*.tournguide.com/*",
+        "https://*.yrtourguide.com/*",
+        "https://*.techmize.net/*",
+        "https://*.technons.com/*",
+        "https://*.biovetro.net/*",
+        "https://*.dailyjobposting.xyz/*",
+        "https://product.hairmova.com/*",
+        "https://ai.jobars2.com/*",
+        "https://nytomorrow.com/*",
+        "https://clksz.com/*",
+        "https://oii.io/*",
+        "https://toolkit.inshorturl.com/*",
+        "https://*.srnky.com/*",
+        "https://premium.hairmova.com/*",
+        "https://*.lootlog.online/*",
+        "https://psarips.is/goto/*"
       ],
       "js": [
         "ui.js",
