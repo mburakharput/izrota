@@ -11,13 +11,12 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Manifest-V3-4285F4?logo=googlechrome&logoColor=white" alt="Manifest V3" />
   <img src="https://img.shields.io/badge/JavaScript-Vanilla-F7DF1E?logo=javascript&logoColor=black" alt="JavaScript" />
-  <img src="https://img.shields.io/badge/Browser-Microsoft%20Edge-0078D7?logo=microsoftedge&logoColor=white" alt="Microsoft Edge" />
+  <img src="docs/readme-assets/edge.svg" alt="Microsoft Edge" />
   <img src="https://img.shields.io/badge/License-MIT-indigo" alt="MIT License" />
 </p>
 
 <p align="center">
-  <a href="README.md"><img src="https://img.shields.io/badge/Dil-Türkçe-E30A17?style=for-the-badge" alt="Türkçe" /></a>
-  <a href="README.en.md"><img src="https://img.shields.io/badge/Language-English-2563EB?style=for-the-badge" alt="English" /></a>
+  <a href="README.md"><img src="docs/readme-assets/tr.svg" width="24" height="16" alt="" />&nbsp; Türkçe</a> · <a href="README.en.md"><img src="docs/readme-assets/gb.svg" width="24" height="16" alt="" />&nbsp; English</a>
 </p>
 
 ---
