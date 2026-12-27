@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "İzrota — Bağlantı Asistanı",
+  "name": "İzrota",
   "version": "2.3.8",
   "icons": {
     "16": "icons/icon16.png",
