@@ -57,21 +57,21 @@ add.addEventListener('click', async () => {
       const registered = new Set(scripts.map(script => script.id));
       const options = {persistAcrossSessions: true};
       const psaEntries = [
-        {id: stem + '-catalog', matches: [match], js: ['catalog-links.js'], runAt: 'document_idle', ...options},
+        {id: stem + '-catalog', matches: [match], js: ['src/catalog-links.js'], runAt: 'document_idle', ...options},
         {id: stem + '-finder', matches: [
           'https://' + url.hostname + '/tv-show/*',
           'https://' + url.hostname + '/movie/*',
           'https://' + url.hostname + '/movies/*'
-        ], js: ['ui.js','finder-core.js','finder.js'], runAt: 'document_idle', ...options},
-        {id: stem + '-goto-main', matches: ['https://' + url.hostname + '/goto/*'], js: ['page-bridge.js'], world: 'MAIN', runAt: 'document_start', ...options},
-        {id: stem + '-goto-helper', matches: ['https://' + url.hostname + '/goto/*'], js: ['ui.js','assistant.js'], runAt: 'document_start', ...options}
+        ], js: ['src/ui.js','src/finder-core.js','src/finder.js'], runAt: 'document_idle', ...options},
+        {id: stem + '-goto-main', matches: ['https://' + url.hostname + '/goto/*'], js: ['src/page-bridge.js'], world: 'MAIN', runAt: 'document_start', ...options},
+        {id: stem + '-goto-helper', matches: ['https://' + url.hostname + '/goto/*'], js: ['src/ui.js','src/assistant.js'], runAt: 'document_start', ...options}
       ].filter(script => !registered.has(script.id));
       if (psaEntries.length) await chrome.scripting.registerContentScripts(psaEntries);
-      const files = ['catalog-links.js'];
-      if (psaPath.test(url.pathname)) files.push('ui.js','finder-core.js','finder.js');
-      if (psaGoto.test(url.pathname)) files.push('ui.js','assistant.js');
+      const files = ['src/catalog-links.js'];
+      if (psaPath.test(url.pathname)) files.push('src/ui.js','src/finder-core.js','src/finder.js');
+      if (psaGoto.test(url.pathname)) files.push('src/ui.js','src/assistant.js');
       await chrome.scripting.executeScript({target: {tabId: tab.id}, files});
-      if (psaGoto.test(url.pathname)) await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['page-bridge.js'], world: 'MAIN'});
+      if (psaGoto.test(url.pathname)) await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['src/page-bridge.js'], world: 'MAIN'});
       status.textContent = 'Bu PSA adresi etkinleştirildi. Sonraki ziyaretlerinde de çalışacak.';
       add.hidden = true;
       return;
@@ -80,12 +80,12 @@ add.addEventListener('click', async () => {
     const scripts = await chrome.scripting.getRegisteredContentScripts();
     const registered = new Set(scripts.map(script => script.id));
     const entries = [
-      {id: stem + '-main', matches: [match], js: ['page-bridge.js'], world: 'MAIN', runAt: 'document_start', persistAcrossSessions: true},
-      {id: stem + '-isolated', matches: [match], js: ['ui.js', 'assistant.js'], world: 'ISOLATED', runAt: 'document_start', persistAcrossSessions: true}
+      {id: stem + '-main', matches: [match], js: ['src/page-bridge.js'], world: 'MAIN', runAt: 'document_start', persistAcrossSessions: true},
+      {id: stem + '-isolated', matches: [match], js: ['src/ui.js', 'src/assistant.js'], world: 'ISOLATED', runAt: 'document_start', persistAcrossSessions: true}
     ].filter(script => !registered.has(script.id));
     if (entries.length) await chrome.scripting.registerContentScripts(entries);
-    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['page-bridge.js'], world: 'MAIN'});
-    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['ui.js', 'assistant.js']});
+    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['src/page-bridge.js'], world: 'MAIN'});
+    await chrome.scripting.executeScript({target: {tabId: tab.id}, files: ['src/ui.js', 'src/assistant.js']});
     status.textContent = 'Site eklendi. Sayfa izleniyor; gerekirse sayfayı yenile.';
     add.hidden = true;
   } catch (error) { status.textContent = 'Site eklenemedi: ' + error.message; }

@@ -45,15 +45,18 @@
 
 ```text
 izrota/
-├── manifest.json          # Manifest V3 yapılandırması
-├── background.js          # Arka plan service worker
-├── finder-core.js         # Arama, eşleştirme ve parça ayrıştırma çekirdeği
-├── finder-background.js   # Çoklu kaynak sorgu yöneticisi
-├── finder.js / ui.js      # Sayfa içi sonuç paneli ve arayüz
-├── assistant.js           # Yönlendirme yardımcısı
-├── catalog-links.js       # Katalog ve harici bağlantı eşleştirme
-├── popup.html / popup.js  # Eklenti açılır penceresi ve ayarlar
-└── icons/                 # Logo ve simge dosyaları
+├── manifest.json              # Manifest V3 yapılandırması
+├── src/
+│   ├── background.js          # Arka plan service worker
+│   ├── finder-core.js         # Arama, eşleştirme ve parça ayrıştırma çekirdeği
+│   ├── finder-background.js   # Çoklu kaynak sorgu yöneticisi
+│   ├── finder.js / ui.js      # Sayfa içi sonuç paneli ve arayüz
+│   ├── assistant.js           # Yönlendirme yardımcısı
+│   ├── catalog-links.js       # Katalog ve harici bağlantı eşleştirme
+│   ├── page-bridge.js         # Sayfa içi köprü betiği
+│   └── popup.html / popup.js  # Eklenti açılır penceresi ve ayarlar
+├── docs/                      # Belgeler ve README görselleri
+└── icons/                     # Logo ve simge dosyaları
 ```
 
 ---

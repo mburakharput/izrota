@@ -45,15 +45,18 @@
 
 ```text
 izrota/
-├── manifest.json          # Manifest V3 configuration
-├── background.js          # Background service worker
-├── finder-core.js         # Search, matching, and part parsing core
-├── finder-background.js   # Multi-source query manager
-├── finder.js / ui.js      # In-page results panel and interface
-├── assistant.js           # Redirect assistant
-├── catalog-links.js       # Catalog and external link matching
-├── popup.html / popup.js  # Extension popup and settings
-└── icons/                 # Logo and icon files
+├── manifest.json              # Manifest V3 configuration
+├── src/
+│   ├── background.js          # Background service worker
+│   ├── finder-core.js         # Search, matching, and part parsing core
+│   ├── finder-background.js   # Multi-source query manager
+│   ├── finder.js / ui.js      # In-page results panel and interface
+│   ├── assistant.js           # Redirect assistant
+│   ├── catalog-links.js       # Catalog and external link matching
+│   ├── page-bridge.js         # In-page bridge script
+│   └── popup.html / popup.js  # Extension popup and settings
+├── docs/                      # Documentation and README assets
+└── icons/                     # Logo and icon files
 ```
 
 ---

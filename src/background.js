@@ -1,7 +1,15 @@
 importScripts('finder-core.js', 'finder-background.js');
 chrome.runtime.onInstalled.addListener(async () => {
   const scripts = await chrome.scripting.getRegisteredContentScripts();
-  const updates = scripts.filter(script => script.id.startsWith('added-') && script.id.endsWith('-isolated') && script.js?.includes('assistant.js') && !script.js.includes('ui.js')).map(script => ({id: script.id, js: ['ui.js', 'assistant.js']}));
+  const updates = [];
+  for (const script of scripts) {
+    if (!Array.isArray(script.js) || !script.js.length) continue;
+    let js = script.js.map(file => file.includes('/') ? file : 'src/' + file);
+    if (script.id.startsWith('added-') && script.id.endsWith('-isolated') && js.includes('src/assistant.js') && !js.includes('src/ui.js')) {
+      js = ['src/ui.js', 'src/assistant.js'];
+    }
+    if (js.some((file, index) => file !== script.js[index])) updates.push({id: script.id, js});
+  }
   if (updates.length) await chrome.scripting.updateContentScripts(updates);
 });
 const FINAL_HOST = 'get-to.link';
@@ -165,10 +173,10 @@ function domainMatchesPattern(host, pattern) {
 async function isRedirectHost(host) {
   if (host === FINAL_HOST || host === 'psa.rip' || host === 'psa.wf' || host === 'psarips.is') return true;
   const fixed = chrome.runtime.getManifest().content_scripts || [];
-  if (fixed.some(entry => entry.js?.includes('assistant.js') &&
+  if (fixed.some(entry => entry.js?.some(file => file === 'assistant.js' || file === 'src/assistant.js') &&
     entry.matches?.some(mask => domainMatchesPattern(host, mask)))) return true;
   const dynamic = await chrome.scripting.getRegisteredContentScripts();
-  return dynamic.some(entry => entry.js?.includes('assistant.js') &&
+  return dynamic.some(entry => entry.js?.some(file => file === 'assistant.js' || file === 'src/assistant.js') &&
     entry.matches?.some(mask => domainMatchesPattern(host, mask)));
 }
 async function popupConfig() {
