@@ -1,0 +1,122 @@
+{
+  "extName": {
+    "message": "İzrota"
+  },
+  "extShortName": {
+    "message": "İzrota"
+  },
+  "extDescription": {
+    "message": "Assistant that finds alternative file links, season parts, and torrent options on PSA movie and TV show pages."
+  },
+  "tagline": {
+    "message": "From episode to link."
+  },
+  "activityActive": {
+    "message": "İzrota active"
+  },
+  "activityPaused": {
+    "message": "Paused"
+  },
+  "btnPause": {
+    "message": "Pause"
+  },
+  "btnEnable": {
+    "message": "Enable"
+  },
+  "btnSettings": {
+    "message": "Settings"
+  },
+  "autoScanTitle": {
+    "message": "Auto-scan"
+  },
+  "autoScanDesc": {
+    "message": "When off, you start searches manually."
+  },
+  "enableOnSite": {
+    "message": "Enable on this site too"
+  },
+  "addedSitesTitle": {
+    "message": "Added sites"
+  },
+  "addedSitesEmpty": {
+    "message": "No sites added yet."
+  },
+  "removeLabel": {
+    "message": "Remove"
+  },
+  "adCloseTitle": {
+    "message": "Auto-close ad tabs"
+  },
+  "adCloseDesc": {
+    "message": "Only hostnames you mark and new tabs opened by a PSA redirect chain."
+  },
+  "adMark": {
+    "message": "Mark this domain as an ad"
+  },
+  "blockedHostsTitle": {
+    "message": "Blocked domains"
+  },
+  "clearCache": {
+    "message": "Clear remembered links"
+  },
+  "guideTitle": {
+    "message": "How does it work?"
+  },
+  "guideP1": {
+    "message": "Open the release you want for a movie or TV show. İzrota shows potential matches next to the download links."
+  },
+  "guideP2": {
+    "message": "Files, torrent options, and intermediary pages are listed separately. A matching filename does not verify file contents."
+  },
+  "guideP3": {
+    "message": "Sources: ReleaseBB and Knaben. Movie title / year or show title / episode number is sent for search. Matching magnets from Knaben are listed separately. You complete human verifications."
+  },
+  "footerLocal": {
+    "message": "Remembered links on this device · 7 days"
+  },
+  "optionsTitle": {
+    "message": "İzrota Settings"
+  },
+  "optionsSubtitle": {
+    "message": "Appearance, search sources, preferred hosts, and local cache management."
+  },
+  "optionsThemeTitle": {
+    "message": "Theme"
+  },
+  "themeSystem": {
+    "message": "System"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "optionsSourcesTitle": {
+    "message": "Search sources"
+  },
+  "optionsSourcesDesc": {
+    "message": "Disabled sources will not be queried."
+  },
+  "optionsHostsTitle": {
+    "message": "Preferred file hosts"
+  },
+  "optionsHostsDesc": {
+    "message": "Selected hosts are highlighted with a star and sorted first."
+  },
+  "optionsDiagnosticsTitle": {
+    "message": "Diagnostics mode"
+  },
+  "optionsDiagnosticsDesc": {
+    "message": "When off, diagnostic buttons are hidden in the helper panel and catalog pages."
+  },
+  "optionsCacheTitle": {
+    "message": "Remembered links"
+  },
+  "optionsCacheEmpty": {
+    "message": "No remembered links yet."
+  },
+  "savedMessage": {
+    "message": "Settings saved."
+  }
+}

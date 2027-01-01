@@ -1,0 +1,47 @@
+name: CI & Package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run unit tests
+        run: node --test tests/finder-core.test.js tests/redirect-extract.test.js
+
+      - name: Check JS syntax
+        run: |
+          for f in src/*.js; do
+            node --check "$f"
+          done
+
+      - name: Validate JSON files
+        run: |
+          node -e "
+            const fs = require('fs');
+            for (const f of ['manifest.json', '_locales/tr/messages.json', '_locales/en/messages.json']) {
+              JSON.parse(fs.readFileSync(f, 'utf8'));
+              console.log('OK:', f);
+            }
+          "
+
+      - name: Package extension zip
+        run: |
+          zip -r izrota-extension.zip \
+            manifest.json src icons _locales \
+            -x "tests/*"
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: izrota-extension
+          path: izrota-extension.zip

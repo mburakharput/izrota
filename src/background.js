@@ -1,18 +1,10 @@
-importScripts('finder-core.js', 'finder-background.js');
+importScripts('config.js', 'redirect-extract.js', 'finder-core.js', 'finder-background.js');
 chrome.runtime.onInstalled.addListener(async () => {
   const scripts = await chrome.scripting.getRegisteredContentScripts();
-  const updates = [];
-  for (const script of scripts) {
-    if (!Array.isArray(script.js) || !script.js.length) continue;
-    let js = script.js.map(file => file.includes('/') ? file : 'src/' + file);
-    if (script.id.startsWith('added-') && script.id.endsWith('-isolated') && js.includes('src/assistant.js') && !js.includes('src/ui.js')) {
-      js = ['src/ui.js', 'src/assistant.js'];
-    }
-    if (js.some((file, index) => file !== script.js[index])) updates.push({id: script.id, js});
-  }
+  const updates = scripts.filter(script => script.id.startsWith('added-') && script.id.endsWith('-isolated') && script.js?.includes('assistant.js') && (!script.js.includes('ui.js') || !script.js.includes('config.js'))).map(script => ({id: script.id, js: ['src/config.js', 'src/ui.js', 'src/assistant.js']}));
   if (updates.length) await chrome.scripting.updateContentScripts(updates);
 });
-const FINAL_HOST = 'get-to.link';
+const FINAL_HOST = IzrotaConfig.FINAL_HOST;
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const CHAIN_TTL = 20 * 60 * 1000;
 const MAX_CHAIN_EVENTS = 48;
@@ -107,7 +99,7 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   queue.then(reply, () => reply({}));
   return true;
 });
-// Transfer an active PSA redirect chain when a supported redirect opens a child tab.
+// Single tabs.onCreated listener: handle both redirect-chain inheritance and opt-in popup candidate tracking.
 // No global active-tab heuristic: unrelated tabs must never inherit another chain.
 chrome.tabs.onCreated.addListener(tab => {
   if (!Number.isInteger(tab.openerTabId) || !Number.isInteger(tab.id)) return;
@@ -116,15 +108,25 @@ chrome.tabs.onCreated.addListener(tab => {
     const childKey = `chain-${tab.id}`;
     const stored = await chrome.storage.session.get([parentKey, childKey]);
     const parent = stored[parentKey];
-    if (stored[childKey] || !parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
-    await chrome.storage.session.set({
-      [childKey]: {...parent, inherited: true, sources: [...parent.sources], events: [...(parent.events || [])], time: Date.now()}
-    });
+    if (!parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
+    if (!stored[childKey]) {
+      await chrome.storage.session.set({
+        [childKey]: {...parent, inherited: true, sources: [...parent.sources], events: [...(parent.events || [])], time: Date.now()}
+      });
+    }
+    const candidate = {opened: Date.now(), opener: tab.openerTabId};
+    popupCandidates.set(tab.id, candidate);
+    await chrome.storage.session.set({['ad-candidate-' + tab.id]: candidate});
+    // The initial URL update can race with onCreated. Inspect the current URL too.
+    const latest = await chrome.tabs.get(tab.id).catch(() => null);
+    if (latest?.url) await inspectAdPopup(tab.id, latest.url, latest);
   })().catch(() => {});
 });
-chrome.tabs.onRemoved.addListener(id =>
-  chrome.storage.session.remove([`chain-${id}`, `last-chain-${id}`])
-);
+chrome.tabs.onRemoved.addListener(id => {
+  popupCandidates.delete(id);
+  recentSkipTargets.delete(id);
+  chrome.storage.session.remove([`chain-${id}`, `last-chain-${id}`, `ad-candidate-${id}`, `unknown-host-${id}`]).catch(() => {});
+});
 
 // User-invoked split view: keep the redirect page visible while working in another browser pane.
 // Chrome 155+; unsupported browsers report a clear error, with no tab or permission side effects.
@@ -171,7 +173,7 @@ function domainMatchesPattern(host, pattern) {
   return host === mask;
 }
 async function isRedirectHost(host) {
-  if (host === FINAL_HOST || host === 'psa.rip' || host === 'psa.wf' || host === 'psarips.is') return true;
+  if (host === FINAL_HOST || IzrotaConfig.isPsaHost(host)) return true;
   const fixed = chrome.runtime.getManifest().content_scripts || [];
   if (fixed.some(entry => entry.js?.some(file => file === 'assistant.js' || file === 'src/assistant.js') &&
     entry.matches?.some(mask => domainMatchesPattern(host, mask)))) return true;
@@ -215,21 +217,6 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
   })().then(reply, error => reply({ok: false, error: String(error?.message || error)}));
   return true;
 });
-chrome.tabs.onCreated.addListener(tab => {
-  if (!Number.isInteger(tab.id) || !Number.isInteger(tab.openerTabId)) return;
-  (async () => {
-    const key = 'chain-' + tab.openerTabId;
-    const data = await chrome.storage.session.get(key);
-    const chain = data[key];
-    if (!chain || chain.completed || Date.now() - chain.time > CHAIN_TTL) return;
-    const candidate = {opened: Date.now(), opener: tab.openerTabId};
-    popupCandidates.set(tab.id, candidate);
-    await chrome.storage.session.set({['ad-candidate-' + tab.id]: candidate});
-    // The initial URL update can race with onCreated. Inspect the current URL too.
-    const latest = await chrome.tabs.get(tab.id).catch(() => null);
-    if (latest?.url) await inspectAdPopup(tab.id, latest.url, latest);
-  })().catch(() => {});
-});
 async function inspectAdPopup(tabId, targetUrl, tab) {
     const url = new URL(targetUrl);
     if (url.protocol !== 'https:' || !isHostname(url.hostname)) return;
@@ -249,11 +236,61 @@ async function inspectAdPopup(tabId, targetUrl, tab) {
     if (!parent || parent.completed || Date.now() - parent.time > CHAIN_TTL) return;
     await chrome.tabs.remove(tabId);
 }
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (typeof changeInfo.url === 'string')
-    inspectAdPopup(tabId, changeInfo.url, tab).catch(() => {});
+const recentSkipTargets = new Map();
+const SKIP_DEDUPE_MS = 10 * 1000;
+
+async function inspectChainNavigation(tabId, targetUrl) {
+  let parsed;
+  try { parsed = new URL(targetUrl); } catch { return; }
+  if (parsed.protocol !== 'https:' || !isHostname(parsed.hostname)) return;
+  const host = parsed.hostname.toLowerCase();
+  const stored = await chrome.storage.session.get(`chain-${tabId}`);
+  const chain = stored[`chain-${tabId}`];
+  if (!chain || chain.completed || Date.now() - chain.time > CHAIN_TTL) return;
+
+  const settings = await chrome.storage.local.get({enabled: true, blockedAdHosts: []});
+  if (!settings.enabled) return;
+
+  // 1) Skip Redirect: if an explicit https:// target is already embedded in query params, navigate directly.
+  const extracted = IzrotaRedirect.extractTarget(targetUrl);
+  if (extracted && extracted !== targetUrl) {
+    const prev = recentSkipTargets.get(tabId);
+    if (!prev || prev.url !== extracted || Date.now() - prev.at > SKIP_DEDUPE_MS) {
+      recentSkipTargets.set(tabId, {url: extracted, at: Date.now()});
+      appendChainEvent(chain, host, 'skip-redirect');
+      chain.time = Date.now();
+      await chrome.storage.session.set({[`chain-${tabId}`]: chain});
+      await chrome.tabs.update(tabId, {url: extracted}).catch(() => {});
+      return;
+    }
+  }
+
+  // 2) Unknown intermediary detection: record non-registered, non-blocked, non-file-host domains in an active chain.
+  if (await isRedirectHost(host)) return;
+  if (IzrotaConfig.FILE_HOSTS.some(d => host === d || host.endsWith('.' + d))) return;
+  const blocked = Array.isArray(settings.blockedAdHosts) ? settings.blockedAdHosts : [];
+  if (blocked.includes(host)) return;
+  await chrome.storage.session.set({[`unknown-host-${tabId}`]: {host, at: Date.now()}});
+}
+
+chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message?.type !== 'UNKNOWN_CHAIN_HOST_GET' || sender.tab || sender.id !== chrome.runtime.id) return;
+  (async () => {
+    const tabId = message.tabId;
+    if (!Number.isInteger(tabId)) return {host: null};
+    const key = `unknown-host-${tabId}`;
+    const stored = await chrome.storage.session.get(key);
+    const entry = stored[key];
+    if (!entry || !isHostname(entry.host) || Date.now() - entry.at > CHAIN_TTL) return {host: null};
+    if (await isRedirectHost(entry.host)) return {host: null};
+    return {host: entry.host};
+  })().then(reply, () => reply({host: null}));
+  return true;
 });
-chrome.tabs.onRemoved.addListener(tabId => {
-  popupCandidates.delete(tabId);
-  chrome.storage.session.remove('ad-candidate-' + tabId).catch(() => {});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (typeof changeInfo.url === 'string') {
+    inspectAdPopup(tabId, changeInfo.url, tab).catch(() => {});
+    inspectChainNavigation(tabId, changeInfo.url).catch(() => {});
+  }
 });

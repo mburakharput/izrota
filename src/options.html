@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>İzrota Ayarları</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="page">
+    <header class="brandbar">
+      <img src="../icons/logo.svg" alt="" width="48" height="48">
+      <div>
+        <h1 data-i18n="optionsTitle">İzrota Ayarları</h1>
+        <p data-i18n="optionsSubtitle">Görünüm, arama kaynakları, tercih edilen sunucular ve yerel önbellek yönetimi.</p>
+      </div>
+      <span id="version" class="version"></span>
+    </header>
+
+    <p id="toast" class="toast" role="status" aria-live="polite" hidden></p>
+
+    <main class="grid">
+      <section class="card">
+        <h2 data-i18n="optionsThemeTitle">Tema</h2>
+        <div class="segmented" role="radiogroup" aria-label="Tema">
+          <label><input type="radio" name="theme" value="system"><span data-i18n="themeSystem">Sistem</span></label>
+          <label><input type="radio" name="theme" value="light"><span data-i18n="themeLight">Açık</span></label>
+          <label><input type="radio" name="theme" value="dark"><span data-i18n="themeDark">Koyu</span></label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="optionsSourcesTitle">Arama kaynakları</h2>
+        <p class="desc" data-i18n="optionsSourcesDesc">Kapalı olan kaynaklara istek gönderilmez.</p>
+        <label class="toggle-row">
+          <span><strong>ReleaseBB</strong><small>search.rlsbb.to / post.rlsbb.to</small></span>
+          <input id="src-rlsbb" type="checkbox" role="switch">
+        </label>
+        <label class="toggle-row">
+          <span><strong>Knaben</strong><small>api.knaben.org (magnet indeks)</small></span>
+          <input id="src-knaben" type="checkbox" role="switch">
+        </label>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="optionsDiagnosticsTitle">Tanılama modu</h2>
+        <p class="desc" data-i18n="optionsDiagnosticsDesc">Kapalıyken yardımcı panelde ve katalog sayfalarında tanılama düğmeleri gizlenir.</p>
+        <label class="toggle-row">
+          <span><strong>Geliştirici / tanılama araçlarını göster</strong><small>Zincir raporu, reklam tanıla, IMDb/TMDb etkileşim tanısı.</small></span>
+          <input id="diagnostics-mode" type="checkbox" role="switch">
+        </label>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="optionsHostsTitle">Tercih edilen dosya barındırıcılar</h2>
+        <p class="desc" data-i18n="optionsHostsDesc">Seçtiklerin sonuç listesinde üstte ve yıldız ile vurgulanır.</p>
+        <div id="hosts-grid" class="hosts-grid"></div>
+      </section>
+
+      <section class="card">
+        <h2 data-i18n="addedSitesTitle">Eklenen siteler</h2>
+        <div id="sites-list" class="list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2 data-i18n="optionsCacheTitle">Hatırlanan bağlantılar</h2>
+          <button id="clear-cache" type="button" class="danger-btn" data-i18n="clearCache">Hatırlanan bağlantıları temizle</button>
+        </div>
+        <div id="cache-list" class="list"></div>
+      </section>
+    </main>
+  </div>
+  <script src="config.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

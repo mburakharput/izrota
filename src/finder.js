@@ -2,7 +2,46 @@
   if (globalThis.__psaFinderV1 || !PsaFinderCore.supportedPath(location.pathname)) return;
   globalThis.__psaFinderV1 = true;
   const core = PsaFinderCore, cards = new Map(), byLink = new WeakMap();
-  let enabled = true, autoScan = true, scanTimer, counter = 0;
+  let enabled = true, autoScan = true, preferredHosts = [], themeMode = 'system', scanTimer, counter = 0;
+  function parseSizeBytes(item) {
+    if (Number(item?.bytes) > 0) return Number(item.bytes);
+    const m = String(item?.size || '').match(/(\d+(?:[.,]\d+)?)\s*(GiB|GB|MiB|MB|KiB|KB)/i);
+    if (!m) return 0;
+    const n = parseFloat(m[1].replace(',', '.'));
+    const unit = m[2].toUpperCase();
+    const mult = unit.startsWith('G') ? 1073741824 : unit.startsWith('M') ? 1048576 : 1024;
+    return Number.isFinite(n) ? n * mult : 0;
+  }
+  function isPreferred(item) {
+    if (!item || item.transport !== 'file' || !preferredHosts.length) return false;
+    return preferredHosts.includes(String(item.host || '').toLowerCase());
+  }
+  function sortItems(items, mode) {
+    const copy = [...items];
+    copy.sort((a, b) => {
+      if (mode === 'preferred') {
+        const pa = isPreferred(a) ? 0 : 1, pb = isPreferred(b) ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+      }
+      if (mode === 'seeders') {
+        const sa = Number(a.seeders) || 0, sb = Number(b.seeders) || 0;
+        if (sa !== sb) return sb - sa;
+      }
+      if (mode === 'size-desc') {
+        const da = parseSizeBytes(a), db = parseSizeBytes(b);
+        if (da !== db) return db - da;
+      }
+      if (mode === 'size-asc') {
+        const da = parseSizeBytes(a) || Number.MAX_SAFE_INTEGER;
+        const db = parseSizeBytes(b) || Number.MAX_SAFE_INTEGER;
+        if (da !== db) return da - db;
+      }
+      const pa = isPreferred(a) ? 0 : 1, pb = isPreferred(b) ? 0 : 1;
+      if (mode === 'default' && pa !== pb) return pa - pb;
+      return (a.kind === 'exact' ? 0 : 1) - (b.kind === 'exact' ? 0 : 1);
+    });
+    return copy;
+  }
   function visible(element) {
     const style = getComputedStyle(element);
     return !!element.getClientRects().length && style.visibility !== 'hidden' && style.display !== 'none';
@@ -39,12 +78,13 @@
     const host = document.createElement('div');
     host.className = 'psa-finder-mount';
     host.dataset.finderId = String(id);
+    IzrotaConfig.applyTheme(host, themeMode);
     const root = host.attachShadow({mode: 'open'});
     root.innerHTML = `<style>${IzrotaUI.css}</style><section class="shell" data-state="ready" data-filter="all">
 <header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bölümden bağlantıya.</div></div><button type="button" class="search-button" id="search">Bağlantıları ara</button><button type="button" class="collapse-button" id="collapse" aria-expanded="true" aria-controls="content-${id}">Gizle</button></header><div class="card-content" id="content-${id}">
 <div class="releasebox"><div class="release-label">${release.type === 'movie' ? 'Seçilen film' : release.type === 'season' ? 'Sezon paketi' : 'Seçilen bölüm'}</div><p id="release" class="name"></p></div>
 <div class="statusline"><span class="statusdot" aria-hidden="true"></span><p id="status" role="status" aria-live="polite">Bölüm ve sürüm adı okundu.</p></div>
-<nav class="filters" id="filters" aria-label="Bağlantı türü" hidden><button type="button" data-view="all" aria-pressed="true">Tümü <span></span></button><button type="button" data-view="file" aria-pressed="false">Dosya <span></span></button><button type="button" data-view="torrent" aria-pressed="false">Torrent <span></span></button><button type="button" data-view="intermediary" aria-pressed="false">Aracı <span></span></button></nav>
+<div class="toolbar-row" id="toolbar" hidden><nav class="filters" id="filters" aria-label="Bağlantı türü"><button type="button" data-view="all" aria-pressed="true">Tümü <span></span></button><button type="button" data-view="file" aria-pressed="false">Dosya <span></span></button><button type="button" data-view="torrent" aria-pressed="false">Torrent <span></span></button><button type="button" data-view="intermediary" aria-pressed="false">Aracı <span></span></button></nav><select class="sort-select" id="sort" aria-label="Sıralama"><option value="default">Varsayılan</option><option value="preferred">Tercih edilen</option><option value="seeders">Paylaşan ↓</option><option value="size-desc">Boyut ↓</option><option value="size-asc">Boyut ↑</option></select></div>
 <div class="loading-lines" aria-hidden="true"><i></i><i></i></div><div id="results"></div><small class="source-note">Kaynaklar: ReleaseBB ve Knaben · Eşleşmeler dosya adına göredir. Dosya içeriği ve bağlantıların çalışması kontrol edilmedi.</small><div class="more" id="more"></div></div></section>`;
     root.querySelector('#release').textContent = release.name;
     const query = new URL('https://search.rlsbb.to/');
@@ -52,12 +92,17 @@
     root.querySelector('#more').append(makeLink('Kaynakta aç', query.href), makeLink('Web’de ara', 'https://www.google.com/search?q=' + encodeURIComponent(`"${release.series}" "${release.year || release.episode}" "PSA"`)));
     // Keep accordion title/content adjacency intact by placing the card beside Download.
     link.insertAdjacentElement('afterend', host);
-    const card = {release, host, root, shell: root.querySelector('.shell'), links: new Set([link]), running: false, done: false, status: root.querySelector('#status'), button: root.querySelector('#search')};
+    const card = {release, host, root, shell: root.querySelector('.shell'), links: new Set([link]), running: false, done: false, lastResults: [], sortMode: 'default', status: root.querySelector('#status'), button: root.querySelector('#search')};
     const content=root.querySelector('.card-content'), collapse=root.querySelector('#collapse');
     card.expand=()=>{content.hidden=false;collapse.textContent='Gizle';collapse.setAttribute('aria-expanded','true');};
     collapse.addEventListener('click',()=>{content.hidden=!content.hidden;collapse.textContent=content.hidden?'Göster':'Gizle';collapse.setAttribute('aria-expanded',String(!content.hidden));});
     if(!autoScan)card.status.textContent='Otomatik tarama kapalı. Aramak için Bağlantıları ara düğmesine bas.';
     card.button.addEventListener('click', () => search(card));
+    root.querySelector('#sort').addEventListener('change', event => {
+      card.sortMode = event.target.value;
+      render(card, sortItems(card.lastResults, card.sortMode));
+      updateFilters(card, card.lastResults);
+    });
     for (const button of root.querySelectorAll('[data-view]')) button.addEventListener('click', () => {
       card.shell.dataset.filter = button.dataset.view;
       for (const sibling of root.querySelectorAll('[data-view]')) sibling.setAttribute('aria-pressed', String(sibling === button));
@@ -81,6 +126,17 @@
     } catch {}
     return item.provider || 'Kaynağı belirtilmeyen torrentler';
   }
+  const DIFF_LABELS = {
+    resolution: 'çözünürlük',
+    bit: 'bit derinliği',
+    channels: 'ses kanalı',
+    codec: 'codec',
+    source: 'kaynak',
+    group: 'grup',
+    languages: 'dil',
+    dualAudio: 'çift ses',
+    edition: 'sürüm'
+  };
   function render(card, results) {
     const output = card.root.querySelector('#results');
     output.replaceChildren();
@@ -92,12 +148,30 @@
         const row = document.createElement('li');
         const label = item.transport === 'intermediary' ? `Aracı bağlantı — ${item.destinationLabel}` : item.torrentKind === 'magnet' ? 'Magnet aç' : item.torrentKind === 'file' ? '.torrent dosyası' : item.torrentKind === 'search' ? 'Torrent araması — ' + item.host : item.part ? `${item.host} — Part ${item.part}` : item.host;
         row.append(makeLink(label, item.url));
+        if (isPreferred(item)) {
+          const badge = document.createElement('span');
+          badge.className = 'pref-badge';
+          badge.textContent = '★ Tercih edilen';
+          row.append(badge);
+        }
         if (item.provider) { const provider=document.createElement('small');provider.textContent=`${item.provider}${item.tracker?' · '+item.tracker:''} · Paylaşan: ${item.seeders}`; row.append(provider); }
         if (item.transport === 'intermediary') {
           const note = document.createElement('small'); note.textContent = 'Kaynakta bu sunucu için listelenmiş aracı sayfa. Ek doğrulama veya reklam içerebilir; son adres çözülmedi.'; row.append(note);
         }
         if (item.torrentKind === 'search') {
           const note = document.createElement('small'); note.textContent = 'Bu bir arama bağlantısıdır; torrent bulunduğu veya çalıştığı doğrulanmadı.'; row.append(note);
+        }
+        if (Array.isArray(item.differs) && item.differs.length) {
+          const diffs = document.createElement('div');
+          diffs.className = 'diff-badges';
+          diffs.setAttribute('aria-label', 'Farklı özellikler');
+          for (const field of item.differs) {
+            const chip = document.createElement('span');
+            chip.className = 'diff-chip';
+            chip.textContent = `Farklı: ${DIFF_LABELS[field] || field}`;
+            diffs.append(chip);
+          }
+          row.append(diffs);
         }
         if (item.size) { const size = document.createElement('small'); size.textContent = 'Kaynakta yazan boyut: ' + item.size; row.append(size); }
         const name = document.createElement('p'); name.className = 'name'; name.textContent = item.name; row.append(name);
@@ -122,7 +196,44 @@
       for (const rows of bundles.values()) {
         rows.sort((a, b) => (a.part || 0) - (b.part || 0));
         group('Sezon sürümü eşleşiyor — ' + rows[0].host, rows, output);
+        if (rows.length > 1) {
+          const actions = document.createElement('div');
+          actions.className = 'bundle-actions';
+          const copyBtn = document.createElement('button');
+          copyBtn.type = 'button';
+          copyBtn.className = 'copy-parts-btn';
+          copyBtn.textContent = `Tüm parça linklerini kopyala (${rows.length})`;
+          copyBtn.addEventListener('click', async () => {
+            const text = rows.map(r => r.url).join('\n');
+            try {
+              await navigator.clipboard.writeText(text);
+              copyBtn.textContent = `Kopyalandı (${rows.length}) ✓`;
+              setTimeout(() => { copyBtn.textContent = `Tüm parça linklerini kopyala (${rows.length})`; }, 2200);
+            } catch {
+              copyBtn.textContent = 'Kopyalanamadı';
+              setTimeout(() => { copyBtn.textContent = `Tüm parça linklerini kopyala (${rows.length})`; }, 2200);
+            }
+          });
+          actions.append(copyBtn);
+          output.append(actions);
+        }
         const summary = core.partSummary(rows, expected), text = document.createElement('small');
+        if (summary.numbers.length) {
+          const maxNum = Math.min(40, Math.max(...summary.numbers, ...summary.missing, 0));
+          if (maxNum > 0) {
+            const map = document.createElement('div');
+            map.className = 'part-map';
+            map.setAttribute('aria-label', 'Parça durumu');
+            for (let n = 1; n <= maxNum; n++) {
+              const found = summary.numbers.includes(n);
+              const chip = document.createElement('span');
+              chip.className = 'part-chip ' + (found ? 'found' : 'missing');
+              chip.textContent = `${n} ${found ? '✓' : '✗'}`;
+              map.append(chip);
+            }
+            output.append(map);
+          }
+        }
         text.textContent = summary.numbers.length ?
           `Bulunan parçalar: ${summary.numbers.join(', ')}. ${summary.missing.length ? 'Bu grupta bulunamayan parçalar: ' + summary.missing.join(', ') + '.' : 'Görülen parça sıralamasında boşluk yok; paket bütünlüğü kontrol edilmedi.'}` :
           'Parça numarası yok: tek dosyalık sezon paketi adayı. Sezonun tümünü içerdiği kontrol edilmedi.';
@@ -188,7 +299,8 @@
     const output=card.root.querySelector('#results');
     for (const element of output.children) element.dataset.category=element.id==='torrents'?'torrent':element.id==='intermediaries'?'intermediary':'file';
     const counts={all:results.length,file:results.filter(item=>item.transport==='file').length,torrent:results.filter(item=>item.transport==='torrent').length,intermediary:results.filter(item=>item.transport==='intermediary').length};
-    card.root.querySelector('#filters').hidden=!results.length;
+    const toolbar = card.root.querySelector('#toolbar');
+    if (toolbar) toolbar.hidden = !results.length;
     card.shell.dataset.filter='all';
     for(const button of card.root.querySelectorAll('[data-view]')) {
       button.querySelector('span').textContent=counts[button.dataset.view];button.disabled=!counts[button.dataset.view];button.setAttribute('aria-pressed',String(button.dataset.view==='all'));
@@ -199,7 +311,7 @@
     if (!enabled) { card.status.textContent = 'Asistan duraklatılmış. Eklenti menüsünden etkinleştir.'; return; }
     if(automatic&&!autoScan)return;
     if(!automatic)card.expand();
-    card.running = true; card.button.disabled = true; card.shell.dataset.state='loading'; card.status.setAttribute('aria-busy','true'); card.root.querySelector('#filters').hidden=true;
+    card.running = true; card.button.disabled = true; card.shell.dataset.state='loading'; card.status.setAttribute('aria-busy','true'); card.root.querySelector('#toolbar').hidden=true;
     card.status.textContent = `${card.release.type === 'movie' ? 'Film' : card.release.type === 'season' ? 'Sezon' : 'Bölüm'} adıyla kaynak taranıyor…`;
     card.root.querySelector('#results').replaceChildren();
     try {
@@ -220,7 +332,8 @@
         }
       }
       if (!enabled || (automatic&&!autoScan)) return;
-      const results = [...new Map(rows.map(row => [row.transport === 'torrent' ? torrentSite(row).toLowerCase() + '|' + row.url : row.url, row])).values()].sort((a, b) => (a.kind === 'exact' ? 0 : 1) - (b.kind === 'exact' ? 0 : 1));
+      const results = sortItems([...new Map(rows.map(row => [row.transport === 'torrent' ? torrentSite(row).toLowerCase() + '|' + row.url : row.url, row])).values()], card.sortMode);
+      card.lastResults = results;
       render(card, results); updateFilters(card, results);
       const files = results.filter(item => item.transport === 'file');
       const exact = files.filter(item => item.kind === 'exact').length;
@@ -264,15 +377,19 @@
     if (message.type === 'STATUS') reply({state: 'Film veya dizinin istediğin sürümünü aç; indirme bağlantılarının yanında alternatifler aranır.', enabled});
   });
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local' || (!changes.enabled&&!changes.autoScan)) return;
+    if (area !== 'local' || (!changes.enabled&&!changes.autoScan&&!changes.theme&&!changes.preferredHosts)) return;
     if(changes.enabled)enabled = changes.enabled.newValue !== false;
     if(changes.autoScan){autoScan=changes.autoScan.newValue!==false;if(!autoScan)for(const card of cards.values())if(!card.done&&!card.running)card.status.textContent='Otomatik tarama kapalı. Aramak için Bağlantıları ara düğmesine bas.';}
+    if(changes.theme){themeMode=IzrotaConfig.normalizeTheme(changes.theme.newValue);for(const card of cards.values())IzrotaConfig.applyTheme(card.host,themeMode);}
+    if(changes.preferredHosts){preferredHosts=IzrotaConfig.normalizePreferredHosts(changes.preferredHosts.newValue);for(const card of cards.values())if(card.done&&card.lastResults.length){render(card,sortItems(card.lastResults,card.sortMode));updateFilters(card,card.lastResults);}}
     if (!enabled) for (const card of cards.values()) {card.shell.dataset.state='paused';card.status.textContent='İzrota duraklatıldı.';}
     scan();
   });
-  chrome.storage.local.get({enabled: true, autoScan: true}).then(settings => {
+  chrome.storage.local.get({enabled: true, autoScan: true, theme: 'system', preferredHosts: []}).then(settings => {
     enabled = settings.enabled;
     autoScan = settings.autoScan;
+    themeMode = IzrotaConfig.normalizeTheme(settings.theme);
+    preferredHosts = IzrotaConfig.normalizePreferredHosts(settings.preferredHosts);
     scan();
     new MutationObserver(() => {
       clearTimeout(scanTimer); scanTimer = setTimeout(scan, 350);

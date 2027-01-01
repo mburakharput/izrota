@@ -1,0 +1,122 @@
+{
+  "extName": {
+    "message": "İzrota"
+  },
+  "extShortName": {
+    "message": "İzrota"
+  },
+  "extDescription": {
+    "message": "PSA film ve dizi sayfalarında alternatif dosya bağlantılarını, sezon parçalarını ve torrent seçeneklerini arayan yardımcı."
+  },
+  "tagline": {
+    "message": "Bölümden bağlantıya."
+  },
+  "activityActive": {
+    "message": "İzrota etkin"
+  },
+  "activityPaused": {
+    "message": "Duraklatıldı"
+  },
+  "btnPause": {
+    "message": "Duraklat"
+  },
+  "btnEnable": {
+    "message": "Etkinleştir"
+  },
+  "btnSettings": {
+    "message": "Ayarlar"
+  },
+  "autoScanTitle": {
+    "message": "Otomatik tarama"
+  },
+  "autoScanDesc": {
+    "message": "Kapalıyken aramayı sen başlatırsın."
+  },
+  "enableOnSite": {
+    "message": "Bu sitede de etkinleştir"
+  },
+  "addedSitesTitle": {
+    "message": "Eklenen siteler"
+  },
+  "addedSitesEmpty": {
+    "message": "Henüz eklenen site yok."
+  },
+  "removeLabel": {
+    "message": "Kaldır"
+  },
+  "adCloseTitle": {
+    "message": "Reklam sekmelerini otomatik kapat"
+  },
+  "adCloseDesc": {
+    "message": "Yalnızca senin işaretlediğin alan adları ve PSA yönlendirmesinin açtığı yeni sekmeler."
+  },
+  "adMark": {
+    "message": "Bu alan adını reklam olarak işaretle"
+  },
+  "blockedHostsTitle": {
+    "message": "Engellenen alan adları"
+  },
+  "clearCache": {
+    "message": "Hatırlanan bağlantıları temizle"
+  },
+  "guideTitle": {
+    "message": "Nasıl çalışır?"
+  },
+  "guideP1": {
+    "message": "Film veya dizinin istediğin sürümünü aç. İzrota, indirme bağlantılarının yanında olası eşleşmeleri gösterir."
+  },
+  "guideP2": {
+    "message": "Dosyalar, torrent seçenekleri ve aracı sayfalar ayrı listelenir. Dosya adının eşleşmesi, içeriğin doğrulandığı anlamına gelmez."
+  },
+  "guideP3": {
+    "message": "Kaynaklar: ReleaseBB ve Knaben. Arama için film adı / yılı veya dizi adı / bölüm numarası gönderilir. Knaben’in topladığı indekslerde eşleşen magnetler ayrıca gösterilir. Robot doğrulamalarını sen tamamlarsın."
+  },
+  "footerLocal": {
+    "message": "Hatırlanan bağlantılar bu cihazda · 7 gün"
+  },
+  "optionsTitle": {
+    "message": "İzrota Ayarları"
+  },
+  "optionsSubtitle": {
+    "message": "Görünüm, arama kaynakları, tercih edilen sunucular ve yerel önbellek yönetimi."
+  },
+  "optionsThemeTitle": {
+    "message": "Tema"
+  },
+  "themeSystem": {
+    "message": "Sistem"
+  },
+  "themeLight": {
+    "message": "Açık"
+  },
+  "themeDark": {
+    "message": "Koyu"
+  },
+  "optionsSourcesTitle": {
+    "message": "Arama kaynakları"
+  },
+  "optionsSourcesDesc": {
+    "message": "Kapalı olan kaynaklara istek gönderilmez."
+  },
+  "optionsHostsTitle": {
+    "message": "Tercih edilen dosya barındırıcılar"
+  },
+  "optionsHostsDesc": {
+    "message": "Seçtiklerin sonuç listesinde üstte ve yıldız ile vurgulanır."
+  },
+  "optionsDiagnosticsTitle": {
+    "message": "Tanılama modu"
+  },
+  "optionsDiagnosticsDesc": {
+    "message": "Kapalıyken yardımcı panelde ve katalog sayfalarında tanılama düğmeleri gizlenir."
+  },
+  "optionsCacheTitle": {
+    "message": "Hatırlanan bağlantılar"
+  },
+  "optionsCacheEmpty": {
+    "message": "Henüz hatırlanan bağlantı yok."
+  },
+  "savedMessage": {
+    "message": "Ayarlar kaydedildi."
+  }
+}

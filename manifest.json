@@ -1,14 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "İzrota",
-  "version": "2.3.8",
+  "default_locale": "tr",
+  "name": "__MSG_extName__",
+  "version": "2.4.0",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "description": "PSA film ve dizi sayfalarında alternatif dosya bağlantılarını, sezon parçalarını ve torrent seçeneklerini arayan yardımcı.",
+  "description": "__MSG_extDescription__",
+  "options_page": "src/options.html",
   "permissions": [
     "storage",
     "activeTab",
@@ -31,7 +33,7 @@
   },
   "action": {
     "default_popup": "src/popup.html",
-    "default_title": "İzrota",
+    "default_title": "__MSG_extShortName__",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -46,6 +48,7 @@
         "https://psarips.is/*"
       ],
       "js": [
+        "src/config.js",
         "src/catalog-links.js"
       ],
       "run_at": "document_idle"
@@ -63,6 +66,7 @@
         "https://psarips.is/movies/*"
       ],
       "js": [
+        "src/config.js",
         "src/ui.js",
         "src/finder-core.js",
         "src/finder.js"
@@ -154,6 +158,7 @@
         "https://psarips.is/goto/*"
       ],
       "js": [
+        "src/config.js",
         "src/ui.js",
         "src/assistant.js"
       ],

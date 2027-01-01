@@ -43,7 +43,7 @@
     }
     const panel = document.querySelector('.izrota-choices');
     return [
-      'İzrota 2.3.8 — IMDb/TMDb etkileşim tanısı',
+      `İzrota ${globalThis.IzrotaConfig?.getVersion?.() || '2.3.8'} — IMDb/TMDb etkileşim tanısı`,
       'Alan: ' + (location.hostname === 'psarips.is' ? 'psarips.is' : 'diğer'),
       'Düğme: ' + buttons.length,
       'Pointer olayı: ' + catalogDiag.pointer,
@@ -60,7 +60,13 @@
       'Not: Tam sayfa adresi, bağlantı parametreleri ve özel veriler raporlanmaz.'
     ].join('\n');
   }
+  let diagnosticsMode = false;
   function catalogPickerDiagnostics() {
+    if (!diagnosticsMode) {
+      document.getElementById('izrota-picker-diagnostic')?.remove();
+      document.getElementById('izrota-picker-report')?.remove();
+      return;
+    }
     if (location.hostname !== 'psarips.is') return;
     if (!/^\/(?:movie|movies|tv-show)\//i.test(location.pathname)) return;
     if (document.getElementById('izrota-picker-diagnostic')) return;
@@ -720,6 +726,15 @@
     requestAnimationFrame(() => {queued = false; addLinks();});
   });
   addLinks();
-  catalogPickerDiagnostics();
+  chrome.storage.local.get({diagnosticsMode: false}).then(s => {
+    diagnosticsMode = s.diagnosticsMode === true;
+    catalogPickerDiagnostics();
+  }).catch(() => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.diagnosticsMode) {
+      diagnosticsMode = changes.diagnosticsMode.newValue === true;
+      catalogPickerDiagnostics();
+    }
+  });
   observer.observe(document.documentElement,{subtree:true,childList:true});
 })();

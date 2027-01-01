@@ -1,5 +1,5 @@
 (() => {
-  if (['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname) && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
+  if (IzrotaConfig.isPsaHost(location.hostname) && /^\/(?:tv-show|movie|movies)\//.test(location.pathname)) return;
   if (globalThis.__psaAssistantV1) return;
   globalThis.__psaAssistantV1 = true;
   let enabled = false, ready = false, panel, statusText, toggle, hidden = false;
@@ -38,7 +38,36 @@
     }
   }
   let hairmovaScrolls = 0, lastHairmovaScroll = 0;
-  const assistantBuild = '2.3.8-lootlog-target21';
+  const assistantVersion = IzrotaConfig.getVersion();
+  const assistantBuild = `${assistantVersion}-lootlog-target21`;
+  let diagnosticsMode = false;
+  let themeMode = 'system';
+  function applyDiagnosticsVisibility() {
+    if (!panel?.shadowRoot) return;
+    const root = panel.shadowRoot;
+    root.querySelector('#diagnose').hidden = !diagnosticsMode;
+    root.querySelector('#copy-diagnostics').hidden = !diagnosticsMode;
+    root.querySelector('#chain-report').hidden = !diagnosticsMode;
+    root.querySelector('#ad-inspect').hidden = !diagnosticsMode || location.hostname !== 'srnky.com';
+    root.querySelector('#ad-inspect-copy').hidden = !diagnosticsMode || location.hostname !== 'srnky.com';
+  }
+  chrome.storage.local.get({diagnosticsMode: false, theme: 'system'}).then(s => {
+    diagnosticsMode = s.diagnosticsMode === true;
+    themeMode = IzrotaConfig.normalizeTheme(s.theme);
+    IzrotaConfig.applyTheme(panel, themeMode);
+    applyDiagnosticsVisibility();
+  }).catch(() => {});
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    if (changes.diagnosticsMode) {
+      diagnosticsMode = changes.diagnosticsMode.newValue === true;
+      applyDiagnosticsVisibility();
+    }
+    if (changes.theme) {
+      themeMode = IzrotaConfig.normalizeTheme(changes.theme.newValue);
+      IzrotaConfig.applyTheme(panel, themeMode);
+    }
+  });
   // Explicit, local-only diagnostic session. No URL, cookies, tokens, or page text.
   let diagnostics = null;
   const maxDiagnosticSamples = 180;
@@ -86,7 +115,7 @@
     const ticks = list.filter(item => item.event === 'tick');
     const maxGap = ticks.reduce((max, item) => Math.max(max, item.gap), 0);
     const gapOver2s = ticks.filter(item => item.gap > 2000).length;
-    return ['İzrota 2.3.8 — Arka Plan Tanılama', 'Alan adı: ' + location.hostname,
+    return [`İzrota ${assistantVersion} — Arka Plan Tanılama`, 'Alan adı: ' + location.hostname,
       'Örnek: ' + list.length, 'Maksimum tick gecikmesi (ms): ' + maxGap,
       '2 saniyeyi aşan tick sayısı: ' + gapOver2s,
       'Not: Gerçek site sayacının durumu bu raporda otomatik ölçülmez.',
@@ -94,13 +123,37 @@
       ...list.map(x => [x.t,x.event,x.visibility,x.focus,x.gap,x.phase || '-'].join(' | '))
     ].join('\n');
   }
-  const finalHost = 'get-to.link';
-  const shortHosts = ['exeygo.com', 'exe.io', 'exe-links.com', 'uiil.ink', 'tpi.li', 'oii.la', 'fc.lc', 'fc-lc.xyz', 'jobzhub.store', 'mrproblogger.com',
-    'starkroboticsfrc.com', 'shrinkme.click', 'themezon.net', 'shrtslug.biz',
-    'digiztechno.com', 'tournguide.com', 'yrtourguide.com', 'techmize.net',
-    'technons.com', 'biovetro.net', 'dailyjobposting.xyz',
-    'clksz.com', 'oii.io', 'inshorturl.com', 'lootlog.online'];
-  const downloadHosts = ['send.now', 'hexload.com', 'usersdrive.com', 'fileserve.com', 'katfile.co', 'katfile.com', 'clickupload.click', 'ddownload.com', 'fast-down.com', 'mdiaload.com', 'mega.nz', 'vikingfile.com', 'gofile.io', 'megaup.net', 'nitroflare.com'];
+  const finalHost = IzrotaConfig.FINAL_HOST;
+  // Structured host rule table: add new intermediary domains here in one place.
+  const HOST_RULES = Object.freeze({
+    'exeygo.com': {kind: 'short'},
+    'exe.io': {kind: 'short'},
+    'exe-links.com': {kind: 'short'},
+    'uiil.ink': {kind: 'short'},
+    'tpi.li': {kind: 'short'},
+    'oii.la': {kind: 'short'},
+    'fc.lc': {kind: 'short'},
+    'fc-lc.xyz': {kind: 'short'},
+    'jobzhub.store': {kind: 'short'},
+    'mrproblogger.com': {kind: 'short'},
+    'starkroboticsfrc.com': {kind: 'short'},
+    'shrinkme.click': {kind: 'short'},
+    'themezon.net': {kind: 'short'},
+    'shrtslug.biz': {kind: 'short'},
+    'digiztechno.com': {kind: 'short'},
+    'tournguide.com': {kind: 'short'},
+    'yrtourguide.com': {kind: 'short'},
+    'techmize.net': {kind: 'short'},
+    'technons.com': {kind: 'short'},
+    'biovetro.net': {kind: 'short'},
+    'dailyjobposting.xyz': {kind: 'short'},
+    'clksz.com': {kind: 'short'},
+    'oii.io': {kind: 'short'},
+    'inshorturl.com': {kind: 'short'},
+    'lootlog.online': {kind: 'short'}
+  });
+  const shortHosts = Object.keys(HOST_RULES);
+  const downloadHosts = IzrotaConfig.FILE_HOSTS;
   const belongs = (host, base) => host === base || host.endsWith('.' + base);
   const isShort = () => shortHosts.some(host => belongs(location.hostname, host));
   function normalize(value) {
@@ -146,6 +199,7 @@
       panel.id = 'psa-link-assistant';
       panel.style.cssText = 'all:initial!important;position:fixed!important;bottom:12px!important;left:12px!important;width:340px!important;max-width:calc(100vw - 24px)!important;margin:0!important;z-index:2147483647!important;';
       const root = panel.attachShadow({mode: 'open'});
+      IzrotaConfig.applyTheme(panel, themeMode);
       root.innerHTML = `<style>${IzrotaUI.css}:host{margin:0;font-size:13px}.brandbar{padding:14px 16px 10px}.brandmark{width:32px;height:32px}.brand strong{font-size:18px}.statusline{margin:0 16px 12px}.statusline p{font-size:12px;line-height:1.65}.panel-actions{display:flex;flex-wrap:wrap;gap:7px;padding:0 16px 14px}.panel-actions button{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 12px;font-size:12px;min-height:34px}.panel-actions button:first-child{background:var(--wash);color:var(--accent)}.panel-actions button:hover{border-color:var(--accent)}.panel-actions button[hidden]{display:none}</style><section class="shell"><header class="brandbar"><div class="brandmark">${IzrotaUI.logo}</div><div class="brand"><strong>İzrota</strong><div class="eyebrow">Bağlantı yardımcısı</div></div></header><div class="statusline"><span class="statusdot" aria-hidden="true"></span><p role="status" aria-live="polite"></p></div><div class="panel-actions"><button id="toggle" type="button"></button><button id="split-work" type="button">Yan yana çalış</button><button id="diagnose" type="button">Tanılamayı başlat</button><button id="copy-diagnostics" type="button">Raporu kopyala</button><button id="chain-report" type="button">Zincir raporu</button><button id="ad-inspect" type="button">Reklamı tanıla</button><button id="ad-inspect-copy" type="button">İnceleme raporunu kopyala</button><button id="hide" type="button">Gizle</button></div></section>`;
 
       statusText = root.querySelector('p');
@@ -169,7 +223,7 @@
       root.querySelector('#chain-report').addEventListener('click', async () => {
         try {
           const report = await chrome.runtime.sendMessage({type: 'CHAIN_REPORT'});
-          const lines = ['İzrota 2.3.8 — Reklam zinciri'];
+          const lines = [`İzrota ${assistantVersion} — Reklam zinciri`];
           for (const [i, event] of (report?.events || []).entries()) {
             const action = event.kind === 'visit' ? 'Site' :
               event.kind === 'completed' ? 'Bağlantılar hazır' : 'Aşama';
@@ -198,8 +252,7 @@
           show(copied ? 'Tanılama raporu panoya kopyalandı.' : 'Kopyalama engellendi; tarayıcı izinlerini kontrol et.');
         }
       });
-      root.querySelector('#ad-inspect').hidden = location.hostname !== 'srnky.com';
-      root.querySelector('#ad-inspect-copy').hidden = location.hostname !== 'srnky.com';
+      applyDiagnosticsVisibility();
       root.querySelector('#ad-inspect').addEventListener('click', startSrnkyInspection);
       root.querySelector('#ad-inspect-copy').addEventListener('click', async () => {
         try {
@@ -555,7 +608,7 @@
         'yol=' + path.filter(x => x?.tagName).slice(0, 5).map(x => x.tagName).join('>')].join('; ');
     }
     srnkyInspectionReport = [
-      'İzrota 2.3.8 — srnky reklam tanılama',
+      `İzrota ${assistantVersion} — srnky reklam tanılama`,
       'Durum: ' + reason,
       'Seçim: ' + selection,
       'Iframe sayısı: ' + surfaces.frames,
@@ -827,7 +880,7 @@
     if (lootlogVerificationStep()) return;
     if (Date.now() - lastAction < 1800) return;
     if (exeygoReadyLink()) return;
-    if (['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname) && location.pathname.startsWith('/goto/')) {
+    if (IzrotaConfig.isPsaHost(location.hostname) && location.pathname.startsWith('/goto/')) {
       const form = document.forms.namedItem('redirect');
       if (form && !clicked.has(form)) {
         clicked.set(form, {signature: 'submitted'});
@@ -896,7 +949,7 @@
       show('Ayarlar okunamadı. Bağlantı yardımcısı yerel olarak çalışıyor.');
     }
     tick();
-    if (enabled && location.hostname !== finalHost && !['psa.wf', 'psa.rip', 'psarips.is'].includes(location.hostname)) {
+    if (enabled && location.hostname !== finalHost && !IzrotaConfig.isPsaHost(location.hostname)) {
       chrome.runtime.sendMessage({type: 'VISIT', referrer: document.referrer})
         .then(result => {
           if (result?.hops) chainHops = result.hops;

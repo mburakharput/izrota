@@ -23,11 +23,13 @@
 
 ## Öne Çıkan Özellikler
 
-- **Film & Dizi Eşleştirme:** Film adı, yıl, kalite/sürüm veya dizi adı, sezon ve bölüm numarasına göre akıllı arama.
-- **Sezon Paketi & Eksik Parça Takibi:** `Part 1 / Part 2` ve numaralı arşiv parçalarını gruplama, bulunamayan parça numaralarını ayrıca gösterme.
-- **Kaynak Bazlı Gruplama:** ReleaseBB ve Knaben indekslerinden gelen magnet, `.torrent` ve dosya bağlantılarını site adına göre açılır/kapanır gruplarda listeleme.
-- **Hızlı Filtreler & Kontrol:** Tümü, Dosya, Torrent ve Aracı filtreleri; isteğe bağlı otomatik taramayı kapatıp tek düğmeyle elle arama.
-- **Uyumlu Arayüz:** Açık/koyu tema, dar alan uyumu, klavye kısayolları ve sonuçları gizle/göster desteği.
+- **Film & Dizi Eşleştirme:** Film adı, yıl, kalite/sürüm veya dizi adı, sezon ve bölüm numarasına göre akıllı arama; alternatif eşleşmelerde net fark rozetleri (`çözünürlük`, `codec`, `dil`, `sürüm` vb.).
+- **Sezon Paketi & Eksik Parça Takibi:** `Part 1 / Part 2` ve numaralı arşiv parçalarını gruplama, görsel parça haritası (`1 ✓`, `2 ✓`, `3 ✗`) ve tek tıkla **Tüm parça linklerini kopyala** düğmesi.
+- **Kaynak Bazlı Gruplama & Sıralama:** ReleaseBB ve Knaben indekslerinden gelen magnet, `.torrent` ve dosya bağlantılarını site adına göre açılır/kapanır gruplarda listeleme; paylaşan sayısı, boyut ve tercih edilen sunuculara göre sıralama.
+- **Güvenli Yönlendirme Yardımcısı:** Ara sayfa URL parametrelerinde açıkça gömülü `https://` hedeflerini (*Skip Redirect* mantığı) doğrudan açma, aktif zincirde karşılaşılan yeni ara siteler için popup'ta tek tıkla ekleme önerisi.
+- **Ayarlar Sayfası & Çoklu Dil (`chrome.i18n`):** Tema (`Sistem / Açık / Koyu`), kaynak açma/kapama, tercih edilen dosya barındırıcılar, isteğe bağlı tanılama modu, eklenen site yönetimi ve yerel önbellek düzenleme; Türkçe ve İngilizce arayüz desteği.
+
+> Not: İzrota insan doğrulamalarını (CAPTCHA, Turnstile vb.) otomatik çözmez veya atlatmaz; bu adımlarda kontrolü kullanıcıya bırakır.
 
 ---
 
@@ -41,22 +43,34 @@
 
 ---
 
+## Geliştirme ve Testler
+
+Birim testleri (Node.js built-in test runner):
+
+```bash
+node --test tests/finder-core.test.js tests/redirect-extract.test.js
+```
+
+---
+
 ## Proje Yapısı
 
 ```text
 izrota/
-├── manifest.json              # Manifest V3 yapılandırması
-├── src/
-│   ├── background.js          # Arka plan service worker
-│   ├── finder-core.js         # Arama, eşleştirme ve parça ayrıştırma çekirdeği
-│   ├── finder-background.js   # Çoklu kaynak sorgu yöneticisi
-│   ├── finder.js / ui.js      # Sayfa içi sonuç paneli ve arayüz
-│   ├── assistant.js           # Yönlendirme yardımcısı
-│   ├── catalog-links.js       # Katalog ve harici bağlantı eşleştirme
-│   ├── page-bridge.js         # Sayfa içi köprü betiği
-│   └── popup.html / popup.js  # Eklenti açılır penceresi ve ayarlar
-├── docs/                      # Belgeler ve README görselleri
-└── icons/                     # Logo ve simge dosyaları
+├── manifest.json          # Manifest V3 yapılandırması (TR/EN i18n, options_page)
+├── config.js              # Ortak sabitler, tema, sürüm ve i18n yardımcıları
+├── redirect-extract.js    # Güvenli hedef URL çıkarıcı (Skip Redirect)
+├── background.js          # Arka plan service worker ve zincir yöneticisi
+├── finder-core.js         # Arama, eşleştirme ve parça ayrıştırma çekirdeği
+├── finder-background.js   # Çoklu kaynak sorgu yöneticisi ve session önbelleği
+├── finder.js / ui.js      # Sayfa içi sonuç paneli, parça haritası ve arayüz
+├── assistant.js           # Yönlendirme yardımcısı (HOST_RULES tablosu)
+├── catalog-links.js       # Katalog ve harici bağlantı eşleştirme
+├── popup.html / popup.js  # Eklenti açılır penceresi ve hızlı kontroller
+├── options.html / .js     # Ayarlar sayfası
+├── _locales/{tr,en}/      # Çoklu dil dosyaları
+├── tests/                 # Birim testleri (node:test)
+└── icons/                 # Logo ve simge dosyaları
 ```
 
 ---

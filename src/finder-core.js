@@ -1,7 +1,7 @@
 /* Shared release-name matching; source HTML is parsed only inside an inert template. */
 (() => {
   const compact = text => String(text).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const hosts = ['megaup.net', 'mega.nz', 'uploady.io', 'nitroflare.com', 'rapidgator.net', 'gofile.io', 'katfile.com', 'katfile.co', 'usersdrive.com', 'ddownload.com', 'hexload.com', 'clickupload.click', 'send.now', 'fileserve.com', 'fast-down.com', 'mdiaload.com', 'vikingfile.com'];
+  const hosts = globalThis.IzrotaConfig?.FILE_HOSTS || ['megaup.net', 'mega.nz', 'uploady.io', 'nitroflare.com', 'rapidgator.net', 'gofile.io', 'katfile.com', 'katfile.co', 'usersdrive.com', 'ddownload.com', 'hexload.com', 'clickupload.click', 'send.now', 'fileserve.com', 'fast-down.com', 'mdiaload.com', 'vikingfile.com'];
   function parse(value) {
     if (typeof value !== 'string' || value.length > 260) return null;
     let cleaned = value.trim().replace(/^[+\-–⊕⊖\s]+/, '').replace(/\.html$/i, '');
@@ -119,5 +119,5 @@
   }
   const searchTerm = wanted => `${wanted.series} ${wanted.type === 'movie' ? wanted.year : wanted.episode}`;
   const supportedPath = path => /^\/(?:tv-show|movie|movies)\//.test(path);
-  globalThis.PsaFinderCore = {parse, classify, hostFor, parsePage, partSummary, searchTerm, supportedPath};
+  globalThis.PsaFinderCore = {parse, classify, hostFor, parsePage, partSummary, searchTerm, supportedPath, hosts};
 })();
